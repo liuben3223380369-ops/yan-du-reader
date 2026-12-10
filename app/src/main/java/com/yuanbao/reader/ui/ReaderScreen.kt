@@ -100,10 +100,7 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
         contentText.replace(Regex("\u0000IMG:[^\u0000]*\u0000"), "")
     }
     val paragraphs = remember(cleanText, cfg) { ContentPipeline.paragraphs(cleanText, cfg.traditional) }
-    val pages = remember(paragraphs, cfg) {
-        Paginator.paginate(paragraphs, cfg, 1000, 1600, 2.5f)
-    }
-    val page = pages.getOrNull(pageIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0)))
+    val sourceChars = remember(paragraphs) { paragraphs.sumOf { p -> p.count { !it.isWhitespace() } } }
     val bg = Paper.background(cfg.background, false)
     val fg = Paper.foreground(cfg.background, false)
     val a11y = remember { A11y.load(state.store) }
@@ -111,6 +108,9 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
         targetValue = if (cfg.pageAnim == "none" || a11y.reduceMotion) 1f else 0.86f,
         label = "page"
     )
+
+    // 真实页数由正文区测量后回填；此处仅作 chapterIndex 边界保护
+    var realPageCount by remember(book.id, chapterIndex) { mutableStateOf(1) }
 
     fun go(delta: Int) {
         if (isMedia) {
@@ -122,8 +122,8 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
         when {
             next < 0 && chapterIndex > 0 -> chapterIndex--
             next < 0 -> return
-            next >= pages.size && chapterIndex < chapters.size - 1 -> chapterIndex++
-            next >= pages.size -> return
+            next >= realPageCount && chapterIndex < chapters.size - 1 -> chapterIndex++
+            next >= realPageCount -> return
             else -> pageIndex = next
         }
     }
@@ -151,12 +151,26 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                 chapterIndex, chapters.size)
         } else {
             BoxWithConstraints(Modifier.fillMaxSize()) {
+                val density = LocalDensity.current.density
                 val wPx = with(LocalDensity.current) { maxWidth.toPx() }
                 val hPx = with(LocalDensity.current) { maxHeight.toPx() }
-                val realPages = remember(paragraphs, cfg, wPx, hPx) {
-                    Paginator.paginate(paragraphs, cfg, wPx.toInt(), hPx.toInt(), 2.5f)
+                // 装饰占用：上下 padding + 章节标题 + 底部页码 + 插图条
+                val reservePx = with(LocalDensity.current) {
+                    val extra = if (imagePaths.isNotEmpty()) 150.dp else 0.dp
+                    (60.dp + 34.dp + 24.dp + extra).toPx()
+                }.toInt()
+                val realPages = remember(paragraphs, cfg, wPx, hPx, density, reservePx) {
+                    Paginator.paginate(paragraphs, cfg, wPx.toInt(), hPx.toInt(), density, reservePx)
                 }
-                val realPage = realPages.getOrNull(pageIndex.coerceIn(0, (realPages.size - 1).coerceAtLeast(0)))
+                val realPage = realPages.getOrNull(
+                    pageIndex.coerceIn(0, (realPages.size - 1).coerceAtLeast(0))
+                )
+                val renderedChars = remember(realPages) { realPages.sumOf { it.chars } }
+                LaunchedEffect(book.id, chapterIndex, realPages.size) {
+                    realPageCount = realPages.size.coerceAtLeast(1)
+                }
+                val scroll = rememberScrollState()
+                LaunchedEffect(book.id, chapterIndex, pageIndex) { scroll.scrollTo(0) }
                 val pageAnim = animateFloatAsState(targetValue = 1f, label = "fade")
 
                 Column(
@@ -174,51 +188,61 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
                     if (loading) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = fg)
                         }
                     } else {
-                        Text(
-                            realPage?.text ?: page?.text ?: "暂无内容",
-                            fontSize = cfg.fontSize.sp,
-                            lineHeight = (cfg.fontSize * cfg.lineSpacing).sp,
-                            letterSpacing = cfg.letterSpacing.sp,
-                            color = fg,
-                            textAlign = if (cfg.justify) TextAlign.Justify else TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (imagePaths.isNotEmpty()) {
-                            Spacer(Modifier.height(14.dp))
-                            Text("本章插图 ${imagePaths.size} 幅", fontSize = 10.sp,
-                                color = fg.copy(alpha = 0.45f))
-                            Spacer(Modifier.height(6.dp))
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(imagePaths) { path ->
-                                    val bmp = remember(path) {
-                                        try {
-                                            BitmapFactory.decodeFile(path,
-                                                BitmapFactory.Options().apply { inSampleSize = 3 })
-                                        } catch (e: Exception) { null }
-                                    }
-                                    if (bmp != null) {
-                                        Image(
-                                            bitmap = bmp.asImageBitmap(),
-                                            contentDescription = "章节插图",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.size(96.dp, 130.dp)
-                                                .clip(ShapeTokens.Small)
-                                        )
+                        // 关键：正文区可滚动，任何测量偏差都不会把文字裁掉
+                        Column(
+                            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
+                        ) {
+                            Text(
+                                realPage?.text ?: "暂无内容",
+                                fontSize = cfg.fontSize.sp,
+                                lineHeight = (cfg.fontSize * cfg.lineSpacing).sp,
+                                letterSpacing = cfg.letterSpacing.sp,
+                                color = fg,
+                                textAlign = if (cfg.justify) TextAlign.Justify else TextAlign.Start,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (imagePaths.isNotEmpty()) {
+                                Spacer(Modifier.height(14.dp))
+                                Text("本章插图 ${imagePaths.size} 幅", fontSize = 10.sp,
+                                    color = fg.copy(alpha = 0.45f))
+                                Spacer(Modifier.height(6.dp))
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(imagePaths) { path ->
+                                        val bmp = remember(path) {
+                                            try {
+                                                BitmapFactory.decodeFile(path,
+                                                    BitmapFactory.Options().apply { inSampleSize = 3 })
+                                            } catch (e: Exception) { null }
+                                        }
+                                        if (bmp != null) {
+                                            Image(
+                                                bitmap = bmp.asImageBitmap(),
+                                                contentDescription = "章节插图",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(96.dp, 130.dp)
+                                                    .clip(ShapeTokens.Small)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
                     Row(Modifier.fillMaxWidth()) {
                         Text(book.name, fontSize = 10.sp, color = fg.copy(alpha = 0.4f))
                         Spacer(Modifier.weight(1f))
-                        Text("${pageIndex + 1}/${realPages.size.coerceAtLeast(1)}",
-                            fontSize = 10.sp, color = fg.copy(alpha = 0.4f))
+                        // 全文可达自检：三个数字一致才说明本章一个字没丢
+                        Text(
+                            "${pageIndex + 1}/${realPages.size.coerceAtLeast(1)} · " +
+                                "$renderedChars/$sourceChars 字",
+                            fontSize = 10.sp,
+                            color = if (renderedChars < sourceChars) Color(0xFFB3261E)
+                            else fg.copy(alpha = 0.4f)
+                        )
                     }
                 }
             }
@@ -402,7 +426,7 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                 TextButton(onClick = {
                     val n = state.store.notes().toMutableList()
                     n.add(com.yuanbao.reader.model.Note(bookId = book.id, chapterIndex = chapterIndex,
-                        quote = (page?.text ?: "").take(60), text = noteText))
+                        quote = cleanText.take(60), text = noteText))
                     state.store.saveNotes(n); noteText = ""; showNote = false
                     state.message = "笔记已保存，可在设置里导出书摘卡"
                 }) { Text("保存") }

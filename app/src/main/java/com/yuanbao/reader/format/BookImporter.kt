@@ -59,7 +59,7 @@ class BookImporter(private val ctx: Context, private val store: Store) {
         store.saveChapters(id, chapters.mapIndexed { i, (title, _) ->
             Chapter(id, i, title, "local://$id/$i", Codec.fingerprint(title))
         })
-        chapters.forEachIndexed { i, (_, body) -> cache.put(id, i, body) }
+        cache.putBatch(id, chapters.mapIndexed { i, (_, body) -> i to body })
         return ImportResult(book, "已导入《${book.name}》，共 ${chapters.size} 章")
     }
 
@@ -78,7 +78,7 @@ class BookImporter(private val ctx: Context, private val store: Store) {
         store.saveChapters(id, chapters.mapIndexed { i, c ->
             Chapter(id, i, c.title, "epub://$id/$i", Codec.fingerprint(c.title))
         })
-        chapters.forEachIndexed { i, c -> cache.put(id, i, c.text) }
+        cache.putBatch(id, chapters.mapIndexed { i, c -> i to c.text })
         val imgCount = chapters.sumOf { it.images.size }
         return ImportResult(book, "已导入 EPUB《${book.name}》，${chapters.size} 章 / $imgCount 幅插图")
     }

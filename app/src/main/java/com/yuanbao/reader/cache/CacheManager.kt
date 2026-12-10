@@ -22,6 +22,14 @@ class CacheManager(ctx: Context) {
 
     fun putLocal(bookId: String, index: Int, text: String) = put(bookId, index, text)
 
+    /** 批量写整本书：只在最后做一次 LRU 清理，避免逐章扫描目录拖慢大合集导入。 */
+    fun putBatch(bookId: String, texts: List<Pair<Int, String>>) {
+        texts.forEach { (index, text) ->
+            try { file(bookId, index).writeText(text) } catch (e: Exception) { }
+        }
+        trim()
+    }
+
     fun get(bookId: String, index: Int): String? = try {
         val f = file(bookId, index)
         if (f.exists()) f.readText() else null
