@@ -89,8 +89,8 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0-${{ github.run_number }}
-          name: 砚读 v1.2.0 · P1–P5 全量能力版 (build ${{ github.run_number }})
+          tag_name: v1.2.1-${{ github.run_number }}
+          name: 砚读 v1.2.1 · 合集精排修复版 (build ${{ github.run_number }})
           body: |
             全新独立 Kotlin + Jetpack Compose 工程，P1–P5 全量落地。
             P1 EPUB/PDF 精排与插图、TXT 编码探测、本机/HttpTTS 听书与定时停止、书摘卡、热力图、备份迁移、桌面小组件。

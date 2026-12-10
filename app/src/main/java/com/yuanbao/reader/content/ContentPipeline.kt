@@ -50,11 +50,43 @@ object ContentPipeline {
         return t.split(Regex("\n+"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .map { if (it.length > 2) "　　$it" else it }
+            .map { line ->
+                when {
+                    // 标题 / 日期行不缩进，正文段保留中文首行缩进
+                    line.startsWith("### ") -> line.removePrefix("### ").trim()
+                    line.startsWith("## ") -> line.removePrefix("## ").trim()
+                    line.startsWith("# ") -> line.removePrefix("# ").trim()
+                    line.startsWith("〔") && line.endsWith("〕") && line.length < 40 -> line
+                    line.length > 2 -> "　　$line"
+                    else -> line
+                }
+            }
     }
 
-    /** TXT 智能切章：识别「第X章/卷/回/节/篇/部/集/话」及常见英文 Chapter。 */
+    /**
+     * TXT 智能切章。
+     * 先走民间合集归一化（## 篇名 / 卷 / 粘连小节 / 日期），按 `## ` 切出篇级目录；
+     * 不是合集时回退到「第X章/卷/回/节/篇/部/集/话」与 Chapter 的独占行匹配。
+     */
     fun smartChapters(text: String): List<Pair<String, String>> {
+        val norm = CorpusNormalizer.normalize(text)
+        val src = norm.text
+
+        val mdHead = Regex("^##\\s+(.+)$", RegexOption.MULTILINE)
+        val md = mdHead.findAll(src).toList()
+        if (md.size >= 3) {
+            val out = mutableListOf<Pair<String, String>>()
+            val pre = src.substring(0, md.first().range.first).trim()
+            if (pre.isNotEmpty()) out.add("卷首" to pre)
+            md.forEachIndexed { i, m ->
+                val end = if (i + 1 < md.size) md[i + 1].range.first else src.length
+                val title = m.groupValues[1].trim()
+                val body = src.substring(m.range.last + 1, end).trim()
+                out.add(title to body)
+            }
+            return out
+        }
+
         val head = Regex(
             "^\\s*(第[零〇一二三四五六七八九十百千万0-9]+[章卷回节篇部集话]\\s*[^\\n]{0,60}|" +
                 "Chapter\\s+\\d+[^\\n]{0,60}|" +
@@ -62,19 +94,17 @@ object ContentPipeline {
                 "序章|楔子|尾声|番外[^\\n]{0,40})\\s*$",
             RegexOption.MULTILINE
         )
-        val ms = head.findAll(text).toList()
-        if (ms.isEmpty()) return listOf("全文" to text)
+        val ms = head.findAll(src).toList()
+        if (ms.isEmpty()) return listOf("全文" to src)
         val out = mutableListOf<Pair<String, String>>()
         if (ms.first().range.first > 0) {
-            val pre = text.substring(0, ms.first().range.first).trim()
+            val pre = src.substring(0, ms.first().range.first).trim()
             if (pre.isNotEmpty()) out.add("开篇" to pre)
         }
         ms.forEachIndexed { i, m ->
             val start = m.range.first
-            val end = if (i + 1 < ms.size) ms[i + 1].range.first else text.length
-            val title = m.value.trim()
-            val body = text.substring(start + m.value.length, end).trim()
-            out.add(title to body)
+            val end = if (i + 1 < ms.size) ms[i + 1].range.first else src.length
+            out.add(m.value.trim() to src.substring(start + m.value.length, end).trim())
         }
         return out
     }
