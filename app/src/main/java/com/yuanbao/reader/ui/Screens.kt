@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
 
 package com.yuanbao.reader.ui
 
@@ -6,14 +6,17 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -140,87 +143,193 @@ fun ReaderRoot(
         return
     }
 
-    if (state.message != null) {
-        AlertDialog(
-            onDismissRequest = { state.message = null },
-            confirmButton = { TextButton(onClick = { state.message = null }) { Text("知道了") } },
-            title = { Text("砚读") },
-            text = { Text(state.message ?: "") }
-        )
+    val reduceMotion = A11y.load(store).reduceMotion
+    // 进入阅读器 / 返回书架：整页上滑淡入，返回时淡出，不再是硬切
+    AnimatedContent(
+        targetState = reading,
+        transitionSpec = {
+            if (reduceMotion) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+            else (fadeIn(tween(220)) +
+                slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it / 8 }) togetherWith
+                (fadeOut(tween(170)) +
+                    slideOutVertically(tween(240)) { it / 10 })
+        },
+        label = "readerEnter"
+    ) { book ->
+        if (book != null) {
+            ReaderScreen(book = book, state = state, onBack = { reading = null })
+        } else {
+            MainScaffold(
+                state = state, screen = screen, onSelect = { screen = it },
+                scope = scope, dark = dark, onDarkChange = onDarkChange,
+                onAppearanceChanged = onAppearanceChanged,
+                reduceMotion = reduceMotion,
+                onOpen = { reading = it }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ScreenSwitch(
+    screen: Screen,
+    reduce: Boolean,
+    body: @Composable (Screen) -> Unit
+) {
+    AnimatedContent(
+        targetState = screen,
+        transitionSpec = {
+            MotionTokens.screenTransform(initialState.ordinal, targetState.ordinal, reduce)
+        },
+        label = "screenSwitch"
+    ) { s -> body(s) }
+}
+
+@Composable
+private fun MainScaffold(
+    state: ReaderState,
+    screen: Screen,
+    onSelect: (Screen) -> Unit,
+    scope: kotlinx.coroutines.CoroutineScope,
+    dark: Boolean,
+    onDarkChange: (Boolean) -> Unit,
+    onAppearanceChanged: () -> Unit,
+    reduceMotion: Boolean,
+    onOpen: (Book) -> Unit
+) {
+    val snack = remember { SnackbarHostState() }
+    LaunchedEffect(state.message) {
+        val msg = state.message ?: return@LaunchedEffect
+        snack.currentSnackbarData?.dismiss()
+        snack.showSnackbar(msg, duration = SnackbarDuration.Short)
+        state.message = null
     }
 
-    val current = reading
-    if (current != null) {
-        ReaderScreen(book = current, state = state, onBack = { reading = null })
-        return
-    }
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val spec = rememberLayoutSpec(maxWidth, maxHeight, reduceMotion)
+        val title = when (screen) {
+            Screen.Bookshelf -> "书架"
+            Screen.Discover -> "发现"
+            Screen.Stats -> "阅读统计"
+            Screen.Settings -> "设置"
+        }
+        val topBar: @Composable () -> Unit = {
             TopAppBar(
-                title = {
-                    Text(
-                        when (screen) {
-                            Screen.Bookshelf -> "书架"
-                            Screen.Discover -> "发现"
-                            Screen.Stats -> "阅读统计"
-                            Screen.Settings -> "设置"
-                        },
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
+                title = { Text(title, style = MaterialTheme.typography.titleLarge) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
                 actions = {
-                    TextButton(onClick = { onDarkChange(!dark) }) { Text(if (dark) "日间" else "夜间", fontSize = 13.sp) }
+                    // 日/夜切换带淡入，避免整屏颜色突变
+                    val tint by animateColorAsState(
+                        targetValue = MaterialTheme.colorScheme.onBackground,
+                        label = "dayNightTint"
+                    )
+                    TextButton(onClick = { onDarkChange(!dark) }) {
+                        Text(if (dark) "日间" else "夜间", fontSize = 13.sp, color = tint)
+                    }
                 }
             )
-        },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                val items = listOf(
-                    Screen.Bookshelf to "书架" to Icons.Default.Home,
-                    Screen.Discover to "发现" to Icons.Default.Search,
-                    Screen.Stats to "统计" to Icons.Default.DateRange,
-                    Screen.Settings to "设置" to Icons.Default.Settings
-                )
-                items.forEach { (pair, icon) ->
-                    val (target, label) = pair
-                    NavigationBarItem(
-                        selected = screen == target,
-                        onClick = { screen = target },
-                        icon = { Icon(icon, contentDescription = label) },
-                        label = { Text(label, fontSize = 11.sp) }
+        }
+        val body: @Composable (Screen) -> Unit = { s ->
+            Box(
+                Modifier.fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+            ) {
+                when (s) {
+                    Screen.Bookshelf -> BookshelfScreen(state, spec, onOpen)
+                    Screen.Discover -> DiscoverScreen(state, scope)
+                    Screen.Stats -> StatsScreen(state)
+                    Screen.Settings -> SettingsScreen(
+                        state, scope, dark, onDarkChange, onAppearanceChanged
                     )
                 }
             }
         }
-    ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
-            when (screen) {
-                Screen.Bookshelf -> BookshelfScreen(state, onOpen = { reading = it })
-                Screen.Discover -> DiscoverScreen(state, scope)
-                Screen.Stats -> StatsScreen(state)
-                Screen.Settings -> SettingsScreen(state, scope, dark, onDarkChange, onAppearanceChanged)
+
+        if (spec.navStyle == NavStyle.Rail) {
+            Row(Modifier.fillMaxSize()) {
+                AdaptiveRail(screen, onSelect)
+                Box(
+                    Modifier.width(1.dp).fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                )
+                Column(Modifier.weight(1f)) {
+                    topBar()
+                    Row(Modifier.weight(1f)) {
+                        Box(Modifier.weight(1f)) { ScreenSwitch(screen, reduceMotion, body) }
+                        if (spec.twoPane) {
+                            AnimatedVisibility(
+                                visible = true,
+                                enter = slideInHorizontally(
+                                    tween(Motion.Enter, easing = FastOutSlowInEasing)
+                                ) { it / 3 } + fadeIn(),
+                                exit = fadeOut()
+                            ) { SidePanel(state, spec, onOpen) }
+                        }
+                    }
+                }
+            }
+        } else {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                topBar = topBar,
+                snackbarHost = { SnackbarHost(snack) },
+                bottomBar = { BottomNav(screen, onSelect) }
+            ) { pad ->
+                Box(Modifier.padding(pad).fillMaxSize()) {
+                    ScreenSwitch(screen, reduceMotion, body)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BookshelfScreen(state: ReaderState, onOpen: (Book) -> Unit) {
+private fun BottomNav(current: Screen, onSelect: (Screen) -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        val entries = listOf(
+            Screen.Bookshelf to "书架" to Icons.Default.Home,
+            Screen.Discover to "发现" to Icons.Default.Search,
+            Screen.Stats to "统计" to Icons.Default.DateRange,
+            Screen.Settings to "设置" to Icons.Default.Settings
+        )
+        entries.forEach { (pair, icon) ->
+            val (target, label) = pair
+            NavigationBarItem(
+                selected = current == target,
+                onClick = { onSelect(target) },
+                icon = { Icon(icon, contentDescription = label) },
+                label = { Text(label, fontSize = 11.sp) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun BookshelfScreen(state: ReaderState, spec: LayoutSpec, onOpen: (Book) -> Unit) {
     val ctx = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { state.importLocal(ctx, it) }
     }
     var pendingDelete by remember { mutableStateOf<Book?>(null) }
+    var ready by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    val enter by animateFloatAsState(
-        targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(Motion.Enter), label = "shelfEnter"
+    val reduce = spec.reduceMotion
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(if (reduce) 0L else 260L)
+        ready = true
+        shown = true
+    }
+
+    // 空态插画缓慢呼吸，不是一张死图
+    val breathe = rememberInfiniteTransition(label = "emptyBreath")
+    val breath by breathe.animateFloat(
+        initialValue = 1f, targetValue = if (reduce) 1f else 1.035f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ), label = "breath"
     )
 
     if (pendingDelete != null) {
@@ -235,20 +344,23 @@ private fun BookshelfScreen(state: ReaderState, onOpen: (Book) -> Unit) {
         )
     }
 
-    Box(Modifier.fillMaxSize().alpha(enter)) {
-        if (state.books.isEmpty()) {
+    Box(Modifier.fillMaxSize()) {
+        if (!ready) {
+            SkeletonShelf(spec)
+        } else if (state.books.isEmpty()) {
             Column(
-                Modifier.align(Alignment.Center).padding(32.dp),
+                Modifier.align(Alignment.Center).padding(32.dp)
+                    .staggeredEnter(0, shown, reduce),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Image(
                     painter = painterResource(R.drawable.empty_shelf),
                     contentDescription = "空书架",
                     modifier = Modifier.size(220.dp).clip(ShapeTokens.Medium)
+                        .graphicsLayer { scaleX = breath; scaleY = breath }
                 )
                 Spacer(Modifier.height(18.dp))
-                Text("书架空空", style = MaterialTheme.typography.titleLarge,
-                    color = Paper.Ink)
+                Text("书架空空", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(8.dp))
                 Text("导入自有 TXT / EPUB，或去「发现」配置书源。\n应用不预置任何内容与书源。",
                     fontSize = 12.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
@@ -261,24 +373,57 @@ private fun BookshelfScreen(state: ReaderState, onOpen: (Book) -> Unit) {
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(112.dp),
-                contentPadding = PaddingValues(16.dp),
+                columns = GridCells.Fixed(spec.gridColumns),
+                contentPadding = PaddingValues(
+                    horizontal = spec.horizontalMarginDp.dp, vertical = 12.dp
+                ),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(state.books, key = { it.id }) { book ->
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("共 ${state.books.size} 册", fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.weight(1f))
+                        // 让动态适配可见：列数/栏位/横竖屏随窗口实时变化
+                        AssistChip(
+                            onClick = { },
+                            label = {
+                                Text(
+                                    "${spec.gridColumns} 列 · " +
+                                        (if (spec.twoPane) "双栏" else "单栏") +
+                                        (if (spec.landscape) " · 横屏" else ""),
+                                    fontSize = 10.sp
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                            )
+                        )
+                    }
+                }
+                itemsIndexed(state.books, key = { _, b -> b.id }) { index, book ->
+                    val src = remember { MutableInteractionSource() }
                     val p = state.store.progress(book.id)
                     val total = state.store.chapters(book.id).size.coerceAtLeast(1)
                     val ratio = (p.chapterIndex.toFloat() / total).coerceIn(0f, 1f)
                     Column(
-                        modifier = Modifier.combinedClickable(
-                            onClick = { onOpen(book) },
-                            onLongClick = { pendingDelete = book }
-                        )
+                        modifier = Modifier
+                            .staggeredEnter(index, shown, reduce)
+                            .combinedClickable(
+                                interactionSource = src,
+                                indication = null,
+                                onClick = { onOpen(book) },
+                                onLongClick = { pendingDelete = book }
+                            )
+                            .pressable(src, reduce)
                     ) {
                         Box(
-                            Modifier.fillMaxWidth().height(150.dp)
+                            Modifier.fillMaxWidth().height(spec.coverHeightDp.dp)
                                 .clip(ShapeTokens.Cover)
                         ) {
                             Image(
@@ -287,7 +432,6 @@ private fun BookshelfScreen(state: ReaderState, onOpen: (Book) -> Unit) {
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
-                            // 书脊暗边 + 一道赭线，制造纸书立在架上的深度
                             Box(
                                 Modifier.fillMaxHeight().width(9.dp)
                                     .background(Brush.horizontalGradient(
@@ -300,25 +444,16 @@ private fun BookshelfScreen(state: ReaderState, onOpen: (Book) -> Unit) {
                                 Modifier.align(Alignment.Center).padding(start = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(
-                                    book.name.take(1),
-                                    fontFamily = FontFamily.Serif,
-                                    fontSize = 44.sp,
-                                    color = Paper.WoodDeep,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Text(book.name.take(1), fontFamily = FontFamily.Serif,
+                                    fontSize = (spec.coverHeightDp * 0.29f).sp,
+                                    color = Paper.WoodDeep, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.height(6.dp))
                                 Box(Modifier.width(22.dp).height(1.dp)
                                     .background(Paper.Accent.copy(alpha = 0.5f)))
                                 Spacer(Modifier.height(5.dp))
-                                Text(
-                                    book.name.take(4),
-                                    fontFamily = FontFamily.Serif,
-                                    fontSize = 9.sp,
-                                    letterSpacing = 1.sp,
-                                    color = Paper.InkSoft,
-                                    maxLines = 1
-                                )
+                                Text(book.name.take(4), fontFamily = FontFamily.Serif,
+                                    fontSize = 9.sp, letterSpacing = 1.sp,
+                                    color = Paper.InkSoft, maxLines = 1)
                             }
                             if (book.origin == "local") {
                                 Box(
@@ -333,12 +468,10 @@ private fun BookshelfScreen(state: ReaderState, onOpen: (Book) -> Unit) {
                                     progress = ratio,
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                         .fillMaxWidth().height(2.dp),
-                                    color = Paper.Accent,
-                                    trackColor = Color.Transparent
+                                    color = Paper.Accent, trackColor = Color.Transparent
                                 )
                             }
                         }
-                        // 木质层板投影
                         Box(
                             Modifier.fillMaxWidth().height(3.dp)
                                 .background(Brush.horizontalGradient(
@@ -366,11 +499,18 @@ private fun BookshelfScreen(state: ReaderState, onOpen: (Book) -> Unit) {
                 }
             }
         }
-        FloatingActionButton(
-            onClick = { launcher.launch(arrayOf("text/plain", "application/epub+zip", "*/*")) },
+        AnimatedVisibility(
+            visible = ready,
             modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
-            containerColor = MaterialTheme.colorScheme.primary
-        ) { Icon(Icons.Default.Add, contentDescription = "导入") }
+            enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium)) + fadeIn(),
+            exit = scaleOut() + fadeOut()
+        ) {
+            FloatingActionButton(
+                onClick = { launcher.launch(arrayOf("text/plain", "application/epub+zip", "*/*")) },
+                containerColor = MaterialTheme.colorScheme.primary
+            ) { Icon(Icons.Default.Add, contentDescription = "导入") }
+        }
     }
 }
 

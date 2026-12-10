@@ -82,6 +82,8 @@ jobs:
           fi
           echo "== 分页字符守恒回归 =="
           python3 tools/test_pagination.py
+          echo "== 动态布局决策回归 =="
+          python3 tools/test_layout.py
           echo "== 签名校验 =="
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null || \
@@ -91,21 +93,19 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.0-${{ github.run_number }}
-          name: 砚读 v1.3.0 · 同引擎动态排版版 (build ${{ github.run_number }})
+          tag_name: v1.4.0-${{ github.run_number }}
+          name: 砚读 v1.4.0 · 动态适配与动效重构版 (build ${{ github.run_number }})
           body: |
-            全新独立 Kotlin + Jetpack Compose 工程，P1–P5 全量落地。
-            v1.3.0 排版引擎重构：用 TextMeasurer 取代 Paint.breakText，测量与 Text 渲染共用同一 TextStyle/Density/Constraints，
-            按 TextLayoutResult.getLineEnd() 取系统真实断行位置切页，从根上消除「测一套、渲染另一套」。
-            LayoutKey 把 fontScale / density / 字体 / 横竖屏 / 窗口档位 / 字号全部纳入缓存键，环境一变即重排；
-            onTextLayout 溢出反馈闭环最多两轮收缩视口；LineBreak 按每屏字数分档（窄栏/中等/长行，含 CJK 避头尾）；
-            增量窗口测量 + 最近 8 章分页缓存，15 万字长章不整章测量。
-            CI 回归扩展为 490 章 × 6 种运行时环境重排：严格连续切片守恒、进度锚点保持、断行策略动态分档，全部 PASS。
-            P1 EPUB/PDF 精排与插图、TXT 编码探测、本机/HttpTTS 听书与定时停止、书摘卡、热力图、备份迁移、桌面小组件。
-            P2 AI 摘要/翻译/人物图谱/问答（自带端点）、平行阅读分屏、多用户档案、漫画 CBZ、RSS 订阅、平板折叠双栏、主题商店。
-            P3 完整 JS 沙箱（Rhino 禁网禁文件）、逻辑时钟冲突合并与冲突双留、整书预取断点续传、TXT/EPUB 离线导出。
-            P4 高对比/减少动效/字号缩放、章节预渲染、大屏目录侧栏。
-            P5 固定演示签名 release 包、依赖白名单与空壳合规扫描。
+            全新独立 Kotlin + Jetpack Compose 工程。P0 主干与 P1–P5 主体能力已落地，但仍有明确缺口，详见仓库 README「尚未做到」清单；本版不宣称完整。
+            v1.4.0 针对「UI 适配不动态、动画与占位简陋」做重构：
+            · 新增 LayoutSpec：按当前可用宽高实时算列数 / 导航形态 / 双栏 / 封面高度 / 边距 / 铰链避让 / 内容最大宽，覆盖手机、平板、折叠、横竖屏、系统字号。
+            · 导航形态动态切换：紧凑用底部栏，宽屏或矮横屏用 NavigationRail + 大屏常驻侧栏（藏书/今日阅读/继续阅读）。
+            · 动效补齐：进入阅读器整页上滑、四个 tab 按方向视差切换、书架逐项错峰入场、卡片按压弹簧反馈、FAB 弹出、空态插画呼吸、工具栏上下滑入滑出。
+            · 翻页四档（覆盖/滑动/滚动/无动画）此前只有「无动画」在生效，本版全部用 AnimatedContent 真正实现，方向跟随前进/后退。
+            · 站位与占位：骨架屏（书架网格 + 阅读器加载）、shimmer、安全区 insets、大屏目录常驻且宽度动态；修掉整页长期 0.86 alpha 的旧 bug。
+            · 系统减少动效 / 高对比贯穿全部动效令牌；消息提示由阻塞式弹窗改为 Snackbar。
+            v1.3.0 同引擎排版：TextMeasurer + LayoutKey 环境快照 + onTextLayout 闭环 + LineBreak 分档 + 增量窗口测量。
+            CI 回归：490 章 × 6 种运行时环境严格字符守恒与进度锚点，另加 8 种窗口组合的动态布局决策矩阵，全部 PASS。
             应用不预置任何书源与小说内容。
           files: |
             app/build/outputs/apk/debug/*.apk

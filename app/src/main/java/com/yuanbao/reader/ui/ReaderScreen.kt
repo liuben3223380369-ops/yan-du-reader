@@ -1,9 +1,10 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
 
 package com.yuanbao.reader.ui
 
 import android.graphics.BitmapFactory
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -41,6 +42,9 @@ import com.yuanbao.reader.reader.Prefetcher
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** 翻页动画的目标：章 + 页 + 方向，保证旧页在过渡期间仍显示旧内容。 */
+private data class Turn(val chapter: Int, val page: Int, val dir: Int)
 
 @Composable
 fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
@@ -110,15 +114,20 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
     val bg = Paper.background(cfg.background, false)
     val fg = Paper.foreground(cfg.background, false)
     val a11y = remember { A11y.load(state.store) }
-    val anim = animateFloatAsState(
-        targetValue = if (cfg.pageAnim == "none" || a11y.reduceMotion) 1f else 0.86f,
-        label = "page"
+    var pageReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { pageReady = true }
+    val enterAlpha by animateFloatAsState(
+        targetValue = if (pageReady || a11y.reduceMotion) 1f else 0f,
+        animationSpec = tween(Motion.Enter, easing = FastOutSlowInEasing),
+        label = "readerEnterAlpha"
     )
 
     // 真实页数由正文区测量后回填；此处仅作 chapterIndex 边界保护
     var realPageCount by remember(book.id, chapterIndex) { mutableStateOf(1) }
+    var turnDir by remember { mutableStateOf(1) }
 
     fun go(delta: Int) {
+        turnDir = if (delta > 0) 1 else -1
         if (isMedia) {
             val n = chapterIndex + delta
             if (n in 0 until chapters.size) chapterIndex = n
@@ -209,25 +218,15 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                         textWidthPx.roundToInt(), availHeightPx
                     ).also { PageCache.put(layoutKey, it) }
                 }
-                val realPage = realPages.getOrNull(
-                    pageIndex.coerceIn(0, (realPages.size - 1).coerceAtLeast(0))
-                )
                 val renderedChars = remember(realPages) { realPages.sumOf { it.chars } }
                 LaunchedEffect(book.id, chapterIndex, realPages.size) {
                     realPageCount = realPages.size.coerceAtLeast(1)
                 }
-                val scroll = rememberScrollState()
-                LaunchedEffect(book.id, chapterIndex, pageIndex) { scroll.scrollTo(0) }
-                val pageAnim = animateFloatAsState(targetValue = 1f, label = "fade")
 
                 Column(
                     Modifier.fillMaxSize()
                         .padding(horizontal = cfg.pageMargin.dp, vertical = 30.dp)
-                        .alpha(pageAnim.value * anim.value)
-                        .graphicsLayer {
-                            if (cfg.pageAnim == "slide" && !a11y.reduceMotion)
-                                translationX = (1f - pageAnim.value) * 40f
-                        }
+                        .alpha(enterAlpha)
                 ) {
                     Text(
                         chapters.getOrNull(chapterIndex)?.title ?: "正文",
@@ -235,49 +234,73 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
                     if (loading) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = fg)
+                        // 骨架占位：加载期间版心结构不跳、不留白
+                        Column(
+                            Modifier.weight(1f).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(13.dp)
+                        ) {
+                            repeat(8) { i -> SkeletonLine(if (i % 4 == 3) 0.58f else 1f) }
                         }
                     } else {
-                        // 关键：正文区可滚动，任何测量偏差都不会把文字裁掉
-                        Column(
-                            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
-                        ) {
-                            Text(
-                                text = realPage?.text ?: "暂无内容",
-                                style = sharedStyle,
-                                modifier = Modifier.fillMaxWidth(),
-                                onTextLayout = { r ->
-                                    // 渲染后闭环：真实布局高度超出视口就收缩重排，最多两轮
-                                    val overflow = r.size.height - availHeightPx
-                                    if (overflow > 2f && revision < 2 && appliedRevision != revision) {
-                                        appliedRevision = revision
-                                        heightCorrectionPx += overflow.roundToInt() + 2
-                                        revision++
-                                    }
-                                }
-                            )
-                            if (imagePaths.isNotEmpty()) {
-                                Spacer(Modifier.height(14.dp))
-                                Text("本章插图 ${imagePaths.size} 幅", fontSize = 10.sp,
-                                    color = fg.copy(alpha = 0.45f))
-                                Spacer(Modifier.height(6.dp))
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(imagePaths) { path ->
-                                        val bmp = remember(path) {
-                                            try {
-                                                BitmapFactory.decodeFile(path,
-                                                    BitmapFactory.Options().apply { inSampleSize = 3 })
-                                            } catch (e: Exception) { null }
+                        AnimatedContent(
+                            targetState = Turn(chapterIndex, pageIndex, turnDir),
+                            transitionSpec = {
+                                MotionTokens.pageTransform(
+                                    cfg.pageAnim, targetState.dir, a11y.reduceMotion
+                                )
+                            },
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            label = "pageTurn"
+                        ) { turn ->
+                            key(turn.chapter, turn.page) {
+                                // 每页独立滚动状态：过渡中的旧页不会跟新页抢滚动位置
+                                val sc = rememberScrollState()
+                                LaunchedEffect(Unit) { sc.scrollTo(0) }
+                                val pageText = realPages.getOrNull(
+                                    turn.page.coerceIn(0, (realPages.size - 1).coerceAtLeast(0))
+                                )?.text ?: "暂无内容"
+                                Column(Modifier.fillMaxSize().verticalScroll(sc)) {
+                                    Text(
+                                        text = pageText,
+                                        style = sharedStyle,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onTextLayout = { r ->
+                                            // 只让「当前页」触发重排闭环，过渡中的旧页不参与
+                                            if (turn.chapter == chapterIndex && turn.page == pageIndex) {
+                                                val overflow = r.size.height - availHeightPx
+                                                if (overflow > 2f && revision < 2 &&
+                                                    appliedRevision != revision
+                                                ) {
+                                                    appliedRevision = revision
+                                                    heightCorrectionPx += overflow.roundToInt() + 2
+                                                    revision++
+                                                }
+                                            }
                                         }
-                                        if (bmp != null) {
-                                            Image(
-                                                bitmap = bmp.asImageBitmap(),
-                                                contentDescription = "章节插图",
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.size(96.dp, 130.dp)
-                                                    .clip(ShapeTokens.Small)
-                                            )
+                                    )
+                                    if (imagePaths.isNotEmpty()) {
+                                        Spacer(Modifier.height(14.dp))
+                                        Text("本章插图 ${imagePaths.size} 幅", fontSize = 10.sp,
+                                            color = fg.copy(alpha = 0.45f))
+                                        Spacer(Modifier.height(6.dp))
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            items(imagePaths) { path ->
+                                                val bmp = remember(path) {
+                                                    try {
+                                                        BitmapFactory.decodeFile(path,
+                                                            BitmapFactory.Options().apply { inSampleSize = 3 })
+                                                    } catch (e: Exception) { null }
+                                                }
+                                                if (bmp != null) {
+                                                    Image(
+                                                        bitmap = bmp.asImageBitmap(),
+                                                        contentDescription = "章节插图",
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.size(96.dp, 130.dp)
+                                                            .clip(ShapeTokens.Small)
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -300,7 +323,48 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
             }
         }
 
-        if (toolbar) {
+        // 大屏目录常驻：不再跟工具栏绑定，宽度随窗口动态计算
+        if (Adaptive.twoPane(windowClass)) {
+            AnimatedVisibility(
+                visible = true,
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                enter = slideInHorizontally(
+                    tween(Motion.Enter, easing = FastOutSlowInEasing)
+                ) { it / 2 } + fadeIn(),
+                exit = fadeOut()
+            ) {
+                val sideW = (LocalConfiguration.current.screenWidthDp * 0.27f).dp
+                    .coerceIn(210.dp, 320.dp)
+                Card(
+                    Modifier.width(sideW).fillMaxHeight()
+                        .padding(top = 66.dp, bottom = 62.dp, end = 8.dp),
+                    shape = ShapeTokens.Medium,
+                    colors = CardDefaults.cardColors(containerColor = Color(0xEE1E1A17))
+                ) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("目录 · ${chapters.size}", fontSize = 12.sp, color = Color.White)
+                        Spacer(Modifier.height(6.dp))
+                        LazyColumn {
+                            items(chapters, key = { it.index }) { ch ->
+                                TextButton(onClick = { chapterIndex = ch.index; pageIndex = 0 }) {
+                                    Text(ch.title.take(18), fontSize = 11.sp,
+                                        color = if (ch.index == chapterIndex) Color(0xFFD9A57E)
+                                        else Color(0xFFD8D0C8))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 顶栏 / 底栏：上下滑入滑出，不再硬切
+        AnimatedVisibility(
+            visible = toolbar,
+            modifier = Modifier.fillMaxWidth(),
+            enter = slideInVertically(tween(Motion.Enter, easing = FastOutSlowInEasing)) { -it } + fadeIn(),
+            exit = slideOutVertically(tween(Motion.Exit)) { -it } + fadeOut()
+        ) {
             TopAppBar(
                 title = { Text(book.name, fontSize = 15.sp, color = Color.White) },
                 navigationIcon = { TextButton(onClick = onBack) { Text("返回", color = Color.White) } },
@@ -317,8 +381,16 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xCC1E1A17))
             )
+        }
+
+        AnimatedVisibility(
+            visible = toolbar,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            enter = slideInVertically(tween(Motion.Enter, easing = FastOutSlowInEasing)) { it } + fadeIn(),
+            exit = slideOutVertically(tween(Motion.Exit)) { it } + fadeOut()
+        ) {
             Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                Modifier.fillMaxWidth()
                     .background(Color(0xCC1E1A17)).padding(8.dp)
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -335,28 +407,6 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                     state.store.saveBookmarks(b); state.message = "已添加书签"
                 }) { Text("书签", color = Color.White, fontSize = 12.sp) }
                 TextButton(onClick = { if (chapterIndex < chapters.size - 1) chapterIndex++ }) { Text("下一章", color = Color.White, fontSize = 12.sp) }
-            }
-
-            // 平板 / 折叠展开态：目录常驻右侧，正文与目录双栏
-            if (Adaptive.twoPane(windowClass)) {
-                Card(
-                    Modifier.align(Alignment.CenterEnd).width(248.dp)
-                        .fillMaxHeight().padding(top = 66.dp, bottom = 62.dp, end = 8.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xEE1E1A17))
-                ) {
-                    Column(Modifier.padding(10.dp)) {
-                        Text("目录 · ${chapters.size}", fontSize = 12.sp, color = Color.White)
-                        Spacer(Modifier.height(6.dp))
-                        LazyColumn {
-                            items(chapters, key = { it.index }) { ch ->
-                                TextButton(onClick = { chapterIndex = ch.index; pageIndex = 0 }) {
-                                    Text(ch.title.take(18), fontSize = 11.sp,
-                                        color = if (ch.index == chapterIndex) Color(0xFFD9A57E) else Color(0xFFD8D0C8))
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }
