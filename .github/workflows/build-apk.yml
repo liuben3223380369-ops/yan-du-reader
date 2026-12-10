@@ -70,8 +70,8 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-${{ github.run_number }}
-          name: 砚读 v1.0.0 (build ${{ github.run_number }})
+          tag_name: v1.1.0-${{ github.run_number }}
+          name: 砚读 v1.1.0 · 美术加强版 (build ${{ github.run_number }})
           body: |
             自研小说阅读器，全新独立 Kotlin + Jetpack Compose 工程。
             功能：书源规则引擎 / 多源流式搜索 / 换源保进度 / 正文净化 / 分级缓存 /
