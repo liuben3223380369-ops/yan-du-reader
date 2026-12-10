@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths-ignore:
       - 'build-log.txt'
+      - '*.apk'
   workflow_dispatch:
 
 permissions:
@@ -79,3 +80,13 @@ jobs:
           files: app/build/outputs/apk/debug/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 回写 APK 到仓库（便于直接取件）
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ./app-debug.apk
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add -f app-debug.apk
+          git commit -m "CI: 发布可安装 APK [skip ci]" || true
+          git pull --rebase origin main || true
+          git push origin HEAD:main || true
