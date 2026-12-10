@@ -11,8 +11,18 @@ android {
         applicationId = "com.yuanbao.reader"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
+    }
+
+    signingConfigs {
+        // 演示用固定签名（与 AOSP debug.keystore 同性质）。正式上架务必替换为你自己的私钥。
+        create("appRelease") {
+            storeFile = file("release.jks")
+            storePassword = "yandu2026"
+            keyAlias = "yandu"
+            keyPassword = "yandu2026"
+        }
     }
 
     buildFeatures { compose = true }
@@ -25,14 +35,18 @@ android {
     kotlinOptions { jvmTarget = "17" }
 
     packaging {
-        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES")
+        resources.excludes += setOf(
+            "/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES",
+            "META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt"
+        )
     }
 
     buildTypes {
         debug { isMinifyEnabled = false }
         release {
+            // 关闭整包混淆以保证 Rhino / Compose 反射路径稳定；发布包用独立签名。
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("appRelease")
         }
     }
 }
@@ -50,5 +64,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // 完整 JS 沙箱：纯 Java、无 native，MPL-2.0（仅依赖调用，不修改其源码）
+    implementation("org.mozilla:rhino:1.7.14")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

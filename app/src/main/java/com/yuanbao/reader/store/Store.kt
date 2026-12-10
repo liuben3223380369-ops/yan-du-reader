@@ -2,15 +2,51 @@ package com.yuanbao.reader.store
 
 import android.content.Context
 import com.yuanbao.reader.model.*
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-/** offline-first 单一数据源：UI 只读本地，网络写入后回写。写操作用临时文件 + rename 保证原子性。 */
-class Store(ctx: Context) {
-    private val dir = File(ctx.filesDir, "state").apply { mkdirs() }
+/**
+ * offline-first 单一数据源。
+ * v1.2 起按「本地档案」隔离：每个 profile 拥有独立书架 / 进度 / 笔记 / 配置。
+ * 写操作用临时文件 + rename 保证原子性；旧版根目录数据首次启动自动迁移到 default。
+ */
+class Store(private val ctx: Context) {
+    private val base = File(ctx.filesDir, "state")
+    private var profileId = "default"
+    private var dir: File = profileDir("default")
     private val lock = Any()
+
+    private fun profileDir(id: String) = File(base, id).apply { mkdirs() }
+
+    private fun migrateLegacy() {
+        val dst = profileDir("default")
+        if (dst.list()?.isNotEmpty() == true) return
+        val legacy = File(base, "books.json")
+        if (!legacy.exists()) return
+        base.listFiles()?.filter { it.isFile && it.name.endsWith(".json") }?.forEach { f ->
+            try { f.copyTo(File(dst, f.name), overwrite = true) } catch (e: Exception) { }
+        }
+    }
+
+    init { migrateLegacy() }
+
+    fun currentProfile(): String = profileId
+    fun profiles(): List<String> = (base.listFiles()?.filter { it.isDirectory }?.map { it.name }
+        ?: emptyList()).sorted()
+
+    fun createProfile(name: String): String {
+        val id = name.trim().lowercase().replace(Regex("[^a-z0-9\\u4e00-\\u9fa5_-]"), "_")
+            .ifBlank { UUID.randomUUID().toString().take(8) }
+        profileDir(id)
+        return id
+    }
+
+    /** 切换档案后所有读写立即落到新目录，无需重建对象。 */
+    fun switchProfile(id: String) {
+        profileId = id
+        dir = profileDir(id)
+    }
 
     private fun load(name: String): JSONObject = synchronized(lock) {
         val f = File(dir, name)
@@ -25,8 +61,11 @@ class Store(ctx: Context) {
         if (!tmp.renameTo(f)) { f.writeText(o.toString()); tmp.delete() }
     }
 
-    private fun arr(name: String): List<JSONObject> = Codec.objects(load(name).optJSONArray("items"))
+    /** 通用键值 JSON，供 AI / TTS / 主题商店 / 无障碍等新模块复用，避免反复改 Store。 */
+    fun raw(name: String): JSONObject = load(name)
+    fun saveRaw(name: String, o: JSONObject) = save(name, o)
 
+    private fun arr(name: String): List<JSONObject> = Codec.objects(load(name).optJSONArray("items"))
     private fun <T> putAll(name: String, items: List<T>, toJson: (T) -> JSONObject) {
         save(name, JSONObject().put("items", Codec.array(items.map(toJson))))
     }
@@ -75,16 +114,45 @@ class Store(ctx: Context) {
         saveStats(s)
     }
 
-    fun darkMode(): Boolean = load("ui.json").optBoolean("dark", false)
-    fun saveDarkMode(v: Boolean) = save("ui.json", JSONObject().put("dark", v))
+    fun darkMode(): Boolean = raw("ui.json").optBoolean("dark", false)
+    fun saveDarkMode(v: Boolean) {
+        val o = raw("ui.json"); o.put("dark", v); saveRaw("ui.json", o)
+    }
 
     fun deviceId(): String {
-        val o = load("device.json")
-        val id = o.optString("id")
-        if (id.isNotBlank()) return id
+        // 设备号全局唯一，不随档案切换，供同步冲突合并使用
+        val f = File(base, "device.json")
+        if (f.exists()) try {
+            val id = JSONObject(f.readText()).optString("id")
+            if (id.isNotBlank()) return id
+        } catch (e: Exception) { }
         val newId = UUID.randomUUID().toString().take(8)
-        save("device.json", JSONObject().put("id", newId))
+        f.writeText(JSONObject().put("id", newId).toString())
         return newId
+    }
+
+    /** 整库导出 / 导入：备份迁移与跨设备换机。 */
+    fun exportBackup(): JSONObject = synchronized(lock) {
+        JSONObject().apply {
+            put("schema", 2); put("profile", profileId)
+            put("exportedAt", System.currentTimeMillis())
+            put("deviceId", deviceId())
+            val data = JSONObject()
+            dir.listFiles()?.filter { it.isFile && it.name.endsWith(".json") }?.forEach { f ->
+                try { data.put(f.name, JSONObject(f.readText())) } catch (e: Exception) { }
+            }
+            put("data", data)
+        }
+    }
+
+    fun importBackup(root: JSONObject): Int {
+        val data = root.optJSONObject("data") ?: return 0
+        var n = 0
+        data.keys().forEach { k ->
+            val o = data.optJSONObject(k) ?: return@forEach
+            save(k, o); n++
+        }
+        return n
     }
 
     fun clearAll() { dir.listFiles()?.forEach { it.delete() } }

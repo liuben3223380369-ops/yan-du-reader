@@ -5,4 +5,5 @@
     <string name="discover">发现</string>
     <string name="stats">统计</string>
     <string name="settings">设置</string>
+    <string name="widget_desc">砚读 · 今日阅读</string>
 </resources>

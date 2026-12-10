@@ -95,13 +95,16 @@ data class Book(
     val group: String = "",
     val addedAt: Long = System.currentTimeMillis(),
     val lastReadAt: Long = 0L,
-    val chapterCount: Int = 0
+    val chapterCount: Int = 0,
+    val format: String = "txt",
+    val filePath: String = ""
 ) {
     fun toJson() = JSONObject().apply {
         put("id", id); put("name", name); put("author", author); put("cover", cover)
         put("intro", intro); put("sourceId", sourceId); put("sourceUrl", sourceUrl)
         put("origin", origin); put("group", group); put("addedAt", addedAt)
         put("lastReadAt", lastReadAt); put("chapterCount", chapterCount)
+        put("format", format); put("filePath", filePath)
     }
     companion object {
         fun from(o: JSONObject) = Book(
@@ -109,7 +112,7 @@ data class Book(
             o.optString("author"), o.optString("cover"), o.optString("intro"),
             o.optString("sourceId"), o.optString("sourceUrl"), o.optString("origin", "local"),
             o.optString("group"), o.optLong("addedAt", 0L), o.optLong("lastReadAt", 0L),
-            o.optInt("chapterCount", 0)
+            o.optInt("chapterCount", 0), o.optString("format", "txt"), o.optString("filePath")
         )
     }
 }

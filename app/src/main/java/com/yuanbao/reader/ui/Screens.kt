@@ -88,22 +88,10 @@ class ReaderState(val store: Store, val engine: SourceEngine) {
 
     fun importLocal(ctx: Context, uri: Uri) {
         try {
-            val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw IllegalStateException("无法读取文件")
-            val text = ContentPipeline.decode(bytes)
-            val chapters = ContentPipeline.smartChapters(text)
-            val name = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "本地书籍"
-            val book = Book(name = name, author = "本地导入", origin = "local", chapterCount = chapters.size)
-            val list = store.books().toMutableList()
-            list.add(book); store.saveBooks(list)
-            store.saveChapters(book.id, chapters.mapIndexed { i, (title, _) ->
-                Chapter(book.id, i, title, "local://${book.id}/$i", Codec.fingerprint(title))
-            })
-            // 正文直接写入本地缓存，离线可读
-            val cache = com.yuanbao.reader.cache.CacheManager(ctx)
-            chapters.forEachIndexed { i, (_, body) -> cache.putLocal(book.id, i, body) }
+            val dn = uri.lastPathSegment?.substringAfterLast('/') ?: "本地书籍"
+            val result = com.yuanbao.reader.format.BookImporter(ctx, store).import(uri, dn)
             refresh()
-            message = "已导入《$name》，共 ${chapters.size} 章"
+            message = result.message
         } catch (e: Exception) {
             message = "导入失败：${e.message}"
         }
@@ -134,7 +122,13 @@ class ReaderState(val store: Store, val engine: SourceEngine) {
 }
 
 @Composable
-fun ReaderRoot(store: Store, engine: SourceEngine, dark: Boolean, onDarkChange: (Boolean) -> Unit) {
+fun ReaderRoot(
+    store: Store,
+    engine: SourceEngine,
+    dark: Boolean,
+    onDarkChange: (Boolean) -> Unit,
+    onAppearanceChanged: () -> Unit = {}
+) {
     val state = remember { ReaderState(store, engine) }
     var screen by remember { mutableStateOf(Screen.Bookshelf) }
     var reading by remember { mutableStateOf<Book?>(null) }
@@ -209,7 +203,7 @@ fun ReaderRoot(store: Store, engine: SourceEngine, dark: Boolean, onDarkChange: 
                 Screen.Bookshelf -> BookshelfScreen(state, onOpen = { reading = it })
                 Screen.Discover -> DiscoverScreen(state, scope)
                 Screen.Stats -> StatsScreen(state)
-                Screen.Settings -> SettingsScreen(state, scope, dark, onDarkChange)
+                Screen.Settings -> SettingsScreen(state, scope, dark, onDarkChange, onAppearanceChanged)
             }
         }
     }
@@ -549,7 +543,8 @@ private fun SettingsScreen(
     state: ReaderState,
     scope: kotlinx.coroutines.CoroutineScope,
     dark: Boolean,
-    onDarkChange: (Boolean) -> Unit
+    onDarkChange: (Boolean) -> Unit,
+    onAppearanceChanged: () -> Unit
 ) {
     var showAdd by remember { mutableStateOf(false) }
     var newType by remember { mutableStateOf("webdav") }
@@ -691,8 +686,14 @@ private fun SettingsScreen(
             }
             TextButton(onClick = { showDisclaimer = true }) { Text("合规与免责说明", fontSize = 13.sp) }
             Spacer(Modifier.height(8.dp))
-            Text("砚读 v1.0.0 · 全新独立 Kotlin + Jetpack Compose 工程 · 无预置内容",
+            Text("砚读 · 全新独立 Kotlin + Jetpack Compose 工程 · 无预置内容",
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Spacer(Modifier.height(8.dp))
+            Text("进阶能力 · P1–P5", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            AdvancedSections(state, scope, onAppearanceChanged)
         }
     }
 }

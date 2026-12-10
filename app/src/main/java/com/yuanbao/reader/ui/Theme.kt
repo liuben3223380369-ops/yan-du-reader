@@ -127,9 +127,31 @@ private val Type = Typography(
 )
 
 @Composable
-fun PerfectReaderTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun PerfectReaderTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    themeId: String = "paper",
+    highContrast: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val pack = ThemeStore.of(themeId)
+    val effectiveDark = dark || pack.dark
+    val base = if (effectiveDark) Dark else Light
+    val scheme = base.copy(
+        primary = pack.primary,
+        onPrimary = if (effectiveDark) Color(0xFF1A1512) else Color.White,
+        primaryContainer = pack.primary.copy(alpha = 0.20f),
+        background = pack.background,
+        onBackground = pack.ink,
+        surface = pack.surface,
+        onSurface = pack.ink
+    )
+    val final = if (highContrast) scheme.copy(
+        outline = if (effectiveDark) Color(0xFFC9BCB0) else Color(0xFF5A4A3E),
+        onSurfaceVariant = if (effectiveDark) Color.White else Color(0xFF1A1512),
+        surfaceVariant = if (effectiveDark) Color(0xFF332E29) else Color(0xFFE3D7CB)
+    ) else scheme
     MaterialTheme(
-        colorScheme = if (dark) Dark else Light,
+        colorScheme = final,
         typography = Type,
         shapes = Shapes(
             small = ShapeTokens.Small,

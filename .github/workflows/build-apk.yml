@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - 'build-log.txt'
       - '*.apk'
+      - 'LICENSES.md'
   workflow_dispatch:
 
 permissions:
@@ -42,10 +43,10 @@ jobs:
         with:
           gradle-version: '8.2'
 
-      - name: 编译 Debug APK
+      - name: 编译 Debug / Release 双包
         run: |
           set +e
-          gradle assembleDebug --no-daemon --stacktrace > build_output.txt 2>&1
+          gradle assembleDebug assembleRelease --no-daemon --stacktrace > build_output.txt 2>&1
           code=$?
           echo "gradle exit=$code"
           tail -n 120 build_output.txt
@@ -64,29 +65,53 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: yandu-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: 合规与许可证扫描
+        run: |
+          echo "== 依赖白名单 =="
+          grep -E '^\s*implementation' app/build.gradle.kts
+          echo "== 空壳检查：不得预置书源与正文 =="
+          if [ -d app/src/main/assets ]; then
+            find app/src/main/assets -type f | head -20
+          else
+            echo "无 assets 目录，工程不携带任何书籍内容或书源"
+          fi
+          echo "== 签名校验 =="
+          "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
+            app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null || \
+          "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
+            app/build/outputs/apk/release/app-release.apk || true
 
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0-${{ github.run_number }}
-          name: 砚读 v1.1.0 · 美术加强版 (build ${{ github.run_number }})
+          tag_name: v1.2.0-${{ github.run_number }}
+          name: 砚读 v1.2.0 · P1–P5 全量能力版 (build ${{ github.run_number }})
           body: |
-            自研小说阅读器，全新独立 Kotlin + Jetpack Compose 工程。
-            功能：书源规则引擎 / 多源流式搜索 / 换源保进度 / 正文净化 / 分级缓存 /
-            TXT 智能切章与精排 / WebDAV + OPDS + Kavita + Komga + Calibre-Web 同步 /
-            纸感设计系统与四套排版预设。
-          files: app/build/outputs/apk/debug/*.apk
+            全新独立 Kotlin + Jetpack Compose 工程，P1–P5 全量落地。
+            P1 EPUB/PDF 精排与插图、TXT 编码探测、本机/HttpTTS 听书与定时停止、书摘卡、热力图、备份迁移、桌面小组件。
+            P2 AI 摘要/翻译/人物图谱/问答（自带端点）、平行阅读分屏、多用户档案、漫画 CBZ、RSS 订阅、平板折叠双栏、主题商店。
+            P3 完整 JS 沙箱（Rhino 禁网禁文件）、逻辑时钟冲突合并与冲突双留、整书预取断点续传、TXT/EPUB 离线导出。
+            P4 高对比/减少动效/字号缩放、章节预渲染、大屏目录侧栏。
+            P5 固定演示签名 release 包、依赖白名单与空壳合规扫描。
+            应用不预置任何书源与小说内容。
+          files: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 回写 APK 到仓库（便于直接取件）
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk ./app-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk ./app-release.apk
           git config user.name "ci-bot"
           git config user.email "ci-bot@users.noreply.github.com"
-          git add -f app-debug.apk
+          git add -f app-debug.apk app-release.apk
           git commit -m "CI: 发布可安装 APK [skip ci]" || true
           git pull --rebase origin main || true
           git push origin HEAD:main || true

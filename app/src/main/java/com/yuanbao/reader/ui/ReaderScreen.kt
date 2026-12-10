@@ -2,12 +2,14 @@
 
 package com.yuanbao.reader.ui
 
+import android.graphics.BitmapFactory
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -15,9 +17,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -27,9 +32,9 @@ import androidx.compose.ui.unit.sp
 import com.yuanbao.reader.cache.CacheManager
 import com.yuanbao.reader.content.ContentPipeline
 import com.yuanbao.reader.model.Book
-import com.yuanbao.reader.model.Codec
 import com.yuanbao.reader.model.ReadConfig
 import com.yuanbao.reader.reader.Paginator
+import com.yuanbao.reader.reader.Prefetcher
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -47,10 +52,16 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
     var showToc by remember { mutableStateOf(false) }
     var showSwitch by remember { mutableStateOf(false) }
     var showNote by remember { mutableStateOf(false) }
+    var showListen by remember { mutableStateOf(false) }
+    var showCompanion by remember { mutableStateOf(false) }
+    var showParallel by remember { mutableStateOf(false) }
     var noteText by remember { mutableStateOf("") }
     var toolbar by remember { mutableStateOf(false) }
     val chapters = remember(book.id) { state.store.chapters(book.id) }
     val startMs = remember { System.currentTimeMillis() }
+    val isMedia = book.format == "pdf" || book.format == "cbz"
+    val windowClass = Adaptive.current()
+    val mediaBitmap by rememberMediaBitmap(book, chapterIndex)
 
     DisposableEffect(book.id) {
         onDispose {
@@ -67,27 +78,47 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
             contentText = hit
         } else {
             val ch = chapters.getOrNull(chapterIndex)
-            val text = if (ch == null || ch.url.startsWith("local://")) ""
+            val local = ch == null || ch.url.startsWith("local://") ||
+                ch.url.startsWith("epub://") || ch.url.startsWith("pdf://") ||
+                ch.url.startsWith("cbz://")
+            val text = if (local) ""
             else try {
                 state.engine.content(ch, state.store.sources().firstOrNull { it.id == book.sourceId }, state.rules)
             } catch (e: Exception) { "" }
-            val finalText = if (text.isBlank()) "本章暂无内容。\n\n可尝试换源，或在设置中配置书源；本地书籍请通过书架导入 TXT。" else text
-            cache.put(book.id, chapterIndex, finalText)
+            val finalText = if (text.isBlank() && !isMedia)
+                "本章暂无内容。\n\n可尝试换源、整书预取，或在书架导入本地文件。" else text
+            if (finalText.isNotBlank()) cache.put(book.id, chapterIndex, finalText)
             contentText = finalText
         }
         loading = false
         state.store.saveProgress(state.store.progress(book.id).copy(chapterIndex = chapterIndex, offset = 0))
     }
 
-    val pages = remember(contentText, cfg) {
-        Paginator.paginate(ContentPipeline.paragraphs(contentText, cfg.traditional), cfg, 1000, 1600, 2.5f)
+    val imagePaths = remember(contentText) {
+        Regex("\u0000IMG:([^\u0000]+)\u0000").findAll(contentText).map { it.groupValues[1] }.toList()
+    }
+    val cleanText = remember(contentText) {
+        contentText.replace(Regex("\u0000IMG:[^\u0000]*\u0000"), "")
+    }
+    val paragraphs = remember(cleanText, cfg) { ContentPipeline.paragraphs(cleanText, cfg.traditional) }
+    val pages = remember(paragraphs, cfg) {
+        Paginator.paginate(paragraphs, cfg, 1000, 1600, 2.5f)
     }
     val page = pages.getOrNull(pageIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0)))
     val bg = Paper.background(cfg.background, false)
     val fg = Paper.foreground(cfg.background, false)
-    val anim = animateFloatAsState(targetValue = if (cfg.pageAnim == "none") 1f else 0.86f, label = "page")
+    val a11y = remember { A11y.load(state.store) }
+    val anim = animateFloatAsState(
+        targetValue = if (cfg.pageAnim == "none" || a11y.reduceMotion) 1f else 0.86f,
+        label = "page"
+    )
 
     fun go(delta: Int) {
+        if (isMedia) {
+            val n = chapterIndex + delta
+            if (n in 0 until chapters.size) chapterIndex = n
+            return
+        }
         val next = pageIndex + delta
         when {
             next < 0 && chapterIndex > 0 -> chapterIndex--
@@ -116,49 +147,80 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                 }
             }
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wPx = with(LocalDensity.current) { maxWidth.toPx() }
-            val hPx = with(LocalDensity.current) { maxHeight.toPx() }
-            val realPages = remember(contentText, cfg, wPx, hPx) {
-                Paginator.paginate(ContentPipeline.paragraphs(contentText, cfg.traditional), cfg, wPx.toInt(), hPx.toInt(), 2.5f)
-            }
-            val realPage = realPages.getOrNull(pageIndex.coerceIn(0, (realPages.size - 1).coerceAtLeast(0)))
-            val pageAnim = animateFloatAsState(targetValue = 1f, label = "fade")
-
-            Column(
-                Modifier.fillMaxSize()
-                    .padding(horizontal = cfg.pageMargin.dp, vertical = 30.dp)
-                    .alpha(pageAnim.value * anim.value)
-                    .graphicsLayer {
-                        if (cfg.pageAnim == "slide") translationX = (1f - pageAnim.value) * 40f
-                    }
-            ) {
-                Text(
-                    chapters.getOrNull(chapterIndex)?.title ?: "正文",
-                    fontSize = 12.sp, color = fg.copy(alpha = 0.55f),
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-                if (loading) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = fg)
-                    }
-                } else {
-                    Text(
-                        realPage?.text ?: page?.text ?: "暂无内容",
-                        fontSize = cfg.fontSize.sp,
-                        lineHeight = (cfg.fontSize * cfg.lineSpacing).sp,
-                        letterSpacing = cfg.letterSpacing.sp,
-                        color = fg,
-                        textAlign = if (cfg.justify) TextAlign.Justify else TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+        if (isMedia) {
+            MediaPageView(mediaBitmap, chapters.getOrNull(chapterIndex)?.title ?: book.name,
+                chapterIndex, chapters.size)
+        } else {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val wPx = with(LocalDensity.current) { maxWidth.toPx() }
+                val hPx = with(LocalDensity.current) { maxHeight.toPx() }
+                val realPages = remember(paragraphs, cfg, wPx, hPx) {
+                    Paginator.paginate(paragraphs, cfg, wPx.toInt(), hPx.toInt(), 2.5f)
                 }
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxWidth()) {
-                    Text(book.name, fontSize = 10.sp, color = fg.copy(alpha = 0.4f))
+                val realPage = realPages.getOrNull(pageIndex.coerceIn(0, (realPages.size - 1).coerceAtLeast(0)))
+                val pageAnim = animateFloatAsState(targetValue = 1f, label = "fade")
+
+                Column(
+                    Modifier.fillMaxSize()
+                        .padding(horizontal = cfg.pageMargin.dp, vertical = 30.dp)
+                        .alpha(pageAnim.value * anim.value)
+                        .graphicsLayer {
+                            if (cfg.pageAnim == "slide" && !a11y.reduceMotion)
+                                translationX = (1f - pageAnim.value) * 40f
+                        }
+                ) {
+                    Text(
+                        chapters.getOrNull(chapterIndex)?.title ?: "正文",
+                        fontSize = 12.sp, color = fg.copy(alpha = 0.55f),
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
+                    if (loading) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = fg)
+                        }
+                    } else {
+                        Text(
+                            realPage?.text ?: page?.text ?: "暂无内容",
+                            fontSize = cfg.fontSize.sp,
+                            lineHeight = (cfg.fontSize * cfg.lineSpacing).sp,
+                            letterSpacing = cfg.letterSpacing.sp,
+                            color = fg,
+                            textAlign = if (cfg.justify) TextAlign.Justify else TextAlign.Start,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (imagePaths.isNotEmpty()) {
+                            Spacer(Modifier.height(14.dp))
+                            Text("本章插图 ${imagePaths.size} 幅", fontSize = 10.sp,
+                                color = fg.copy(alpha = 0.45f))
+                            Spacer(Modifier.height(6.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(imagePaths) { path ->
+                                    val bmp = remember(path) {
+                                        try {
+                                            BitmapFactory.decodeFile(path,
+                                                BitmapFactory.Options().apply { inSampleSize = 3 })
+                                        } catch (e: Exception) { null }
+                                    }
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = "章节插图",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.size(96.dp, 130.dp)
+                                                .clip(ShapeTokens.Small)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Spacer(Modifier.weight(1f))
-                    Text("${pageIndex + 1}/${realPages.size.coerceAtLeast(1)}",
-                        fontSize = 10.sp, color = fg.copy(alpha = 0.4f))
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(book.name, fontSize = 10.sp, color = fg.copy(alpha = 0.4f))
+                        Spacer(Modifier.weight(1f))
+                        Text("${pageIndex + 1}/${realPages.size.coerceAtLeast(1)}",
+                            fontSize = 10.sp, color = fg.copy(alpha = 0.4f))
+                    }
                 }
             }
         }
@@ -170,17 +232,28 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                 actions = {
                     TextButton(onClick = { showToc = true }) { Text("目录", color = Color.White, fontSize = 12.sp) }
                     TextButton(onClick = { showSettings = true }) { Text("排版", color = Color.White, fontSize = 12.sp) }
+                    TextButton(onClick = {
+                        scope.launch {
+                            val n = Prefetcher(state.store, state.engine, cache)
+                                .prefetch(book, chapters, ahead = 999)
+                            state.message = "已补齐 $n 章离线正文"
+                        }
+                    }) { Text("预取", color = Color.White, fontSize = 12.sp) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xCC1E1A17))
             )
             Row(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Color(0xCC1E1A17)).padding(8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                    .background(Color(0xCC1E1A17)).padding(8.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 TextButton(onClick = { if (chapterIndex > 0) chapterIndex-- }) { Text("上一章", color = Color.White, fontSize = 12.sp) }
                 TextButton(onClick = { showSwitch = true }) { Text("换源", color = Color.White, fontSize = 12.sp) }
                 TextButton(onClick = { showNote = true }) { Text("笔记", color = Color.White, fontSize = 12.sp) }
+                TextButton(onClick = { showListen = true }) { Text("听书", color = Color.White, fontSize = 12.sp) }
+                TextButton(onClick = { showCompanion = true }) { Text("伴读", color = Color.White, fontSize = 12.sp) }
+                TextButton(onClick = { showParallel = true }) { Text("平行", color = Color.White, fontSize = 12.sp) }
                 TextButton(onClick = {
                     val b = state.store.bookmarks().toMutableList()
                     b.add(com.yuanbao.reader.model.Bookmark(bookId = book.id, chapterIndex = chapterIndex, offset = pageIndex))
@@ -188,7 +261,40 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                 }) { Text("书签", color = Color.White, fontSize = 12.sp) }
                 TextButton(onClick = { if (chapterIndex < chapters.size - 1) chapterIndex++ }) { Text("下一章", color = Color.White, fontSize = 12.sp) }
             }
+
+            // 平板 / 折叠展开态：目录常驻右侧，正文与目录双栏
+            if (Adaptive.twoPane(windowClass)) {
+                Card(
+                    Modifier.align(Alignment.CenterEnd).width(248.dp)
+                        .fillMaxHeight().padding(top = 66.dp, bottom = 62.dp, end = 8.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xEE1E1A17))
+                ) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("目录 · ${chapters.size}", fontSize = 12.sp, color = Color.White)
+                        Spacer(Modifier.height(6.dp))
+                        LazyColumn {
+                            items(chapters, key = { it.index }) { ch ->
+                                TextButton(onClick = { chapterIndex = ch.index; pageIndex = 0 }) {
+                                    Text(ch.title.take(18), fontSize = 11.sp,
+                                        color = if (ch.index == chapterIndex) Color(0xFFD9A57E) else Color(0xFFD8D0C8))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    if (showListen) {
+        ListenSheet(state.store, book, chapterIndex, paragraphs) { showListen = false }
+    }
+    if (showCompanion) {
+        CompanionSheet(state.store, book, chapterIndex, cleanText.take(9000)) { showCompanion = false }
+    }
+    if (showParallel) {
+        ParallelSheet(book, chapters, cache, chapterIndex,
+            onJump = { chapterIndex = it }, onDismiss = { showParallel = false })
     }
 
     if (showSettings) {
@@ -270,7 +376,7 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                     Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
                         scope.launch {
                             val candidate = try { state.engine.toc(book, s) } catch (e: Exception) { emptyList() }
-                            if (candidate.isEmpty()) { state.message = "该源未取到目录，请换一个" ; return@launch }
+                            if (candidate.isEmpty()) { state.message = "该源未取到目录，请换一个"; return@launch }
                             val r = state.engine.switchSource(book, s, candidate)
                             state.refresh()
                             state.message = if (r.reliable)
@@ -299,7 +405,7 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                     n.add(com.yuanbao.reader.model.Note(bookId = book.id, chapterIndex = chapterIndex,
                         quote = (page?.text ?: "").take(60), text = noteText))
                     state.store.saveNotes(n); noteText = ""; showNote = false
-                    state.message = "笔记已保存"
+                    state.message = "笔记已保存，可在设置里导出书摘卡"
                 }) { Text("保存") }
             },
             dismissButton = { TextButton(onClick = { showNote = false }) { Text("取消") } },

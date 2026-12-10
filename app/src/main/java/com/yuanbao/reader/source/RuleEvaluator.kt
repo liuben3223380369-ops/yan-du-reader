@@ -25,12 +25,33 @@ object RuleEvaluator {
     fun eval(rule: String?, ctx: EvalContext): String {
         if (rule.isNullOrBlank()) return ""
         var r = interpolate(rule.trim(), ctx)
-        val steps = r.split("|").map { it.trim() }.filter { it.isNotEmpty() }
-        for (step in steps) {
+        for (step in splitSteps(r)) {
             r = evalStep(step, ctx)
             ctx.content = r
         }
         return r
+    }
+
+    /** 按 | 切步骤，但保留引号内部的 |（JS 正则与字符串里很常见）。 */
+    private fun splitSteps(rule: String): List<String> {
+        val out = mutableListOf<String>()
+        val sb = StringBuilder()
+        var quote: Char? = null
+        for (c in rule) {
+            when {
+                c == '\'' || c == '"' -> {
+                    if (quote == null) quote = c else if (quote == c) quote = null
+                    sb.append(c)
+                }
+                c == '|' && quote == null -> {
+                    if (sb.isNotBlank()) out.add(sb.toString().trim())
+                    sb.clear()
+                }
+                else -> sb.append(c)
+            }
+        }
+        if (sb.isNotBlank()) out.add(sb.toString().trim())
+        return out.filter { it.isNotEmpty() }
     }
 
     private fun interpolate(s: String, ctx: EvalContext): String {
@@ -60,7 +81,11 @@ object RuleEvaluator {
             step.startsWith("@get:") || step.startsWith("get:") -> {
                 ctx.vars[step.substringAfter(":")] ?: ""
             }
-            step.startsWith("@js:") || step.startsWith("js:") -> evalSafeJs(step.substringAfter(":"), ctx.content)
+            step.startsWith("@js:") || step.startsWith("js:") -> {
+                val body = step.substringAfter(":")
+                JsSandbox.eval(body, ctx.content, ctx.baseUrl, ctx.vars)
+                    .ifBlank { evalSafeJs(body, ctx.content) }
+            }
             step.startsWith("@css:") || step.startsWith("css:") -> css(step.substringAfter(":"), ctx.content)
             step.startsWith("@xpath:") || step.startsWith("xpath:") -> xpath(step.substringAfter(":"), ctx.content)
             step.startsWith("@json:") || step.startsWith("json:") -> jsonPath(step.substringAfter(":"), ctx.content)
