@@ -73,16 +73,18 @@ abstract class HttpSync(override val config: SyncTargetConfig) : SyncTarget {
 
     protected abstract suspend fun pushRawProgress(body: String, p: Progress): SyncResult
 
-    override suspend fun pullProgress(): List<Progress> = try {
-        val raw = pullBackup() ?: return emptyList()
-        val o = JSONObject(raw)
-        val a = o.optJSONArray("progress") ?: return emptyList()
-        (0 until a.length()).mapNotNull { i ->
-            val e = a.optJSONObject(i) ?: return@mapNotNull null
-            Progress(e.optString("bookId"), e.optInt("chapterIndex"), e.optInt("offset"),
-                e.optLong("version", 1), e.optString("deviceId"), e.optLong("updatedAt", 0L))
-        }
-    } catch (e: Exception) { emptyList() }
+    override suspend fun pullProgress(): List<Progress> {
+        val raw = try { pullBackup() } catch (e: Exception) { null } ?: return emptyList()
+        return try {
+            val o = JSONObject(raw)
+            val a = o.optJSONArray("progress") ?: return emptyList()
+            (0 until a.length()).mapNotNull { i ->
+                val e = a.optJSONObject(i) ?: return@mapNotNull null
+                Progress(e.optString("bookId"), e.optInt("chapterIndex"), e.optInt("offset"),
+                    e.optLong("version", 1), e.optString("deviceId"), e.optLong("updatedAt", 0L))
+            }
+        } catch (e: Exception) { emptyList() }
+    }
 }
 
 /** WebDAV：PROPFIND / GET / PUT / MKCOL，同步书籍文件、进度、笔记与整库备份。 */
@@ -139,8 +141,10 @@ class OpdsSync(config: SyncTargetConfig) : HttpSync(config) {
         if (xml.isBlank()) return emptyList()
         return Regex("<entry[^>]*>([\\s\\S]*?)</entry>").findAll(xml).mapNotNull { m ->
             val e = m.groupValues[1]
-            val title = Regex("<title[^>]*>([\\s\\S]*?)</title>").find(e)?.groupValues[1]?.trim() ?: return@mapNotNull null
-            val author = Regex("<author[^>]*>[\\s\\S]*?<name[^>]*>([\\s\\S]*?)</name>").find(e)?.groupValues[1]?.trim() ?: ""
+            val title = Regex("<title[^>]*>([\\s\\S]*?)</title>").find(e)
+                ?.let { it.groupValues[1].trim() } ?: return@mapNotNull null
+            val author = Regex("<author[^>]*>[\\s\\S]*?<name[^>]*>([\\s\\S]*?)</name>").find(e)
+                ?.let { it.groupValues[1].trim() } ?: ""
             val links = Regex("<link[^>]*href=[\"']([^\"']+)[\"'][^>]*>").findAll(e).map { it.groupValues[1] }.toList()
             val download = links.firstOrNull { !it.contains("opds", true) } ?: links.firstOrNull() ?: ""
             val cover = links.firstOrNull { it.contains("cover", true) || it.contains("image", true) } ?: ""

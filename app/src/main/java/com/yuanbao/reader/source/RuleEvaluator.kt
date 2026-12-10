@@ -127,7 +127,8 @@ object RuleEvaluator {
     private fun attrOf(block: String, attr: String): String {
         val open = block.substringBefore(">") + ">"
         if (attr == "text" || attr == "text()") return stripTags(block)
-        return ATTR.findAll(open).firstOrNull { it.groupValues[1].equals(attr, true) }?.groupValues[2] ?: ""
+        return ATTR.findAll(open).firstOrNull { it.groupValues[1].equals(attr, true) }
+            ?.let { it.groupValues[2] } ?: ""
     }
 
     /** XPath 简化：把 //tag[@class="x"]/a/text() 转成等价的 CSS 链。 */
@@ -139,7 +140,7 @@ object RuleEvaluator {
         val wantAttr = if (last.startsWith("@")) last.removePrefix("@") else null
         val parts = segs.dropLast(if (wantText || wantAttr != null) 1 else 0).map { s ->
             val tag = s.substringBefore("[")
-            val cls = Regex("class\\s*=\\s*[\"']([^\"']+)[\"']").find(s)?.groupValues[1]
+            val cls = Regex("class\\s*=\\s*[\"']([^\"']+)[\"']").find(s)?.let { it.groupValues[1] }
             buildString {
                 if (tag.isNotBlank() && tag != "*") append(tag)
                 if (cls != null) append(".").append(cls)
@@ -155,7 +156,7 @@ object RuleEvaluator {
             val root = if (raw.trimStart().startsWith("[")) JSONArray(raw) else JSONObject(raw)
             val tokens = path.trim().removePrefix("$").trimStart('.')
                 .replace(Regex("\\[(\\d+)]"), ".$1")
-                .replace(Regex("\\[\\*]", ""), "[]")
+                .replace(Regex("\\[\\*]"), "[]")
                 .split('.').filter { it.isNotEmpty() }
             val values = mutableListOf<Any?>()
             walk(root, tokens, 0, values)

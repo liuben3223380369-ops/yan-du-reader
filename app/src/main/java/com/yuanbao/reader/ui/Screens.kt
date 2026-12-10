@@ -24,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -367,9 +368,10 @@ private fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.Corouti
             Spacer(Modifier.width(10.dp))
             TextButton(onClick = { showImport = true }) { Text("导入书源", fontSize = 12.sp) }
             TextButton(onClick = {
-                state.groups = state.sources.map {
-                    val ok = it.searchUrl.isNotBlank() && it.baseUrl.isNotBlank()
-                    it.copy(status = if (ok) "规则就绪 · 健康度 ${it.health}" else "未配置搜索地址")
+                state.groups = state.sources.map { s ->
+                    val ok = s.searchUrl.isNotBlank() && s.baseUrl.isNotBlank()
+                    SearchGroup(s.id, s.name, emptyList(),
+                        if (ok) "规则就绪 · 健康度 ${s.health}" else "未配置搜索地址")
                 }
                 state.message = "已检查 ${state.sources.size} 个书源"
             }) { Text("体检", fontSize = 12.sp) }
