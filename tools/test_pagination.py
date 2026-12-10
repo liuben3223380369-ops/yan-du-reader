@@ -4,10 +4,11 @@
 验证：所有页的所有行拼起来（去空白）== 原章正文（去空白）。
 用于守住「文字显示不全 / 页尾被吞」这类回归。
 """
-import re, sys, importlib.util
+import re, sys, os, importlib.util
 
-SRC = "/data/inputs/毛泽东选集_一至七卷.txt"
-NORM = "/data/workspace/tools/normalize_corpus.py"
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.environ.get("CORPUS_TXT", "/data/inputs/毛泽东选集_一至七卷.txt")
+NORM = os.path.join(HERE, "normalize_corpus.py")
 
 
 def char_width(ch):
