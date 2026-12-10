@@ -23,20 +23,24 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yuanbao.reader.cache.CacheManager
 import com.yuanbao.reader.content.ContentPipeline
 import com.yuanbao.reader.model.Book
 import com.yuanbao.reader.model.ReadConfig
+import com.yuanbao.reader.reader.LayoutKey
+import com.yuanbao.reader.reader.PageCache
 import com.yuanbao.reader.reader.Paginator
 import com.yuanbao.reader.reader.Prefetcher
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
@@ -100,7 +104,9 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
         contentText.replace(Regex("\u0000IMG:[^\u0000]*\u0000"), "")
     }
     val paragraphs = remember(cleanText, cfg) { ContentPipeline.paragraphs(cleanText, cfg.traditional) }
-    val sourceChars = remember(paragraphs) { paragraphs.sumOf { p -> p.count { !it.isWhitespace() } } }
+    // 测量与渲染共用同一字符串：页只是它的连续切片，不重排、不改写
+    val fullText = remember(paragraphs) { paragraphs.joinToString("\n") }
+    val sourceChars = remember(fullText) { fullText.count { !it.isWhitespace() } }
     val bg = Paper.background(cfg.background, false)
     val fg = Paper.foreground(cfg.background, false)
     val a11y = remember { A11y.load(state.store) }
@@ -151,7 +157,9 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                 chapterIndex, chapters.size)
         } else {
             BoxWithConstraints(Modifier.fillMaxSize()) {
+                val configuration = LocalConfiguration.current
                 val density = LocalDensity.current.density
+                val fontScale = configuration.fontScale
                 val wPx = with(LocalDensity.current) { maxWidth.toPx() }
                 val hPx = with(LocalDensity.current) { maxHeight.toPx() }
                 // 装饰占用：上下 padding + 章节标题 + 底部页码 + 插图条
@@ -159,8 +167,47 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                     val extra = if (imagePaths.isNotEmpty()) 150.dp else 0.dp
                     (60.dp + 34.dp + 24.dp + extra).toPx()
                 }.toInt()
-                val realPages = remember(paragraphs, cfg, wPx, hPx, density, reservePx) {
-                    Paginator.paginate(paragraphs, cfg, wPx.toInt(), hPx.toInt(), density, reservePx)
+
+                // 渲染后反馈闭环：onTextLayout 发现真实高度溢出 → 收缩视口重排
+                var heightCorrectionPx by remember(book.id, chapterIndex) { mutableStateOf(0) }
+                var revision by remember(book.id, chapterIndex) { mutableStateOf(0) }
+                var appliedRevision by remember(book.id, chapterIndex) { mutableStateOf(-1) }
+                val availHeightPx = (hPx - reservePx - heightCorrectionPx)
+                    .coerceAtLeast(cfg.fontSize * density * cfg.lineSpacing * 2f)
+                // Text 实际拿到的宽度：与测量 Constraints 必须完全一致
+                val textWidthPx = (wPx - 2f * cfg.pageMargin * density).coerceAtLeast(80f)
+
+                val (fontFamily, fontFamilyId) = remember(cfg.fontPath) {
+                    Paginator.buildFontFamily(cfg.fontPath)
+                }
+                val charsPerLine = (textWidthPx /
+                    (cfg.fontSize * density * fontScale).coerceAtLeast(1f)).roundToInt()
+                    .coerceAtLeast(1)
+                val tier = Paginator.lineBreakTier(charsPerLine)
+                // 测量与渲染共用同一个 style 对象，杜绝两套口径
+                val sharedStyle = Paginator.buildStyle(
+                    LocalTextStyle.current, cfg, fontFamily, tier, fg
+                )
+                val measurer = rememberTextMeasurer()
+
+                // 环境快照任一项变化都强制重排：密度 / 系统字体缩放 / 字体 / 横竖屏 / 窗口档位
+                val layoutKey = LayoutKey(
+                    bookId = book.id, chapterIndex = chapterIndex,
+                    widthPx = textWidthPx.roundToInt(), heightPx = availHeightPx.roundToInt(),
+                    density = density, fontScale = fontScale,
+                    fontSize = cfg.fontSize, lineSpacing = cfg.lineSpacing,
+                    letterSpacing = cfg.letterSpacing, pageMargin = cfg.pageMargin,
+                    justify = cfg.justify, traditional = cfg.traditional,
+                    fontPath = cfg.fontPath, fontFamilyId = fontFamilyId,
+                    lineBreakTier = tier, orientation = configuration.orientation,
+                    windowClass = windowClass.name,
+                    heightCorrectionPx = heightCorrectionPx, revision = revision
+                )
+                val realPages = remember(layoutKey) {
+                    PageCache.get(layoutKey) ?: Paginator.paginate(
+                        measurer, fullText, sharedStyle,
+                        textWidthPx.roundToInt(), availHeightPx
+                    ).also { PageCache.put(layoutKey, it) }
                 }
                 val realPage = realPages.getOrNull(
                     pageIndex.coerceIn(0, (realPages.size - 1).coerceAtLeast(0))
@@ -197,13 +244,18 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                         ) {
                             Text(
-                                realPage?.text ?: "暂无内容",
-                                fontSize = cfg.fontSize.sp,
-                                lineHeight = (cfg.fontSize * cfg.lineSpacing).sp,
-                                letterSpacing = cfg.letterSpacing.sp,
-                                color = fg,
-                                textAlign = if (cfg.justify) TextAlign.Justify else TextAlign.Start,
-                                modifier = Modifier.fillMaxWidth()
+                                text = realPage?.text ?: "暂无内容",
+                                style = sharedStyle,
+                                modifier = Modifier.fillMaxWidth(),
+                                onTextLayout = { r ->
+                                    // 渲染后闭环：真实布局高度超出视口就收缩重排，最多两轮
+                                    val overflow = r.size.height - availHeightPx
+                                    if (overflow > 2f && revision < 2 && appliedRevision != revision) {
+                                        appliedRevision = revision
+                                        heightCorrectionPx += overflow.roundToInt() + 2
+                                        revision++
+                                    }
+                                }
                             )
                             if (imagePaths.isNotEmpty()) {
                                 Spacer(Modifier.height(14.dp))
@@ -235,10 +287,10 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
                     Row(Modifier.fillMaxWidth()) {
                         Text(book.name, fontSize = 10.sp, color = fg.copy(alpha = 0.4f))
                         Spacer(Modifier.weight(1f))
-                        // 全文可达自检：三个数字一致才说明本章一个字没丢
+                        // 全文可达自检：两个数字一致才说明本章一个字没丢
                         Text(
                             "${pageIndex + 1}/${realPages.size.coerceAtLeast(1)} · " +
-                                "$renderedChars/$sourceChars 字",
+                                "$renderedChars/$sourceChars 字 · 同引擎",
                             fontSize = 10.sp,
                             color = if (renderedChars < sourceChars) Color(0xFFB3261E)
                             else fg.copy(alpha = 0.4f)

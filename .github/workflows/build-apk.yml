@@ -91,13 +91,16 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.2-${{ github.run_number }}
-          name: 砚读 v1.2.2 · 全文不丢字修复版 (build ${{ github.run_number }})
+          tag_name: v1.3.0-${{ github.run_number }}
+          name: 砚读 v1.3.0 · 同引擎动态排版版 (build ${{ github.run_number }})
           body: |
             全新独立 Kotlin + Jetpack Compose 工程，P1–P5 全量落地。
-            v1.2.2 修复「文字显示不全」：分页改用设备真实密度、扣除装饰占用高度、可用宽度留余量避免二次折行、
-            正文区可滚动兜底、底部显示「本章已渲染/源字符数」自检；整书缓存批量写入提速。
-            CI 新增分页字符守恒回归（490 章 × 3 档排版，全部 100% 守恒）。
+            v1.3.0 排版引擎重构：用 TextMeasurer 取代 Paint.breakText，测量与 Text 渲染共用同一 TextStyle/Density/Constraints，
+            按 TextLayoutResult.getLineEnd() 取系统真实断行位置切页，从根上消除「测一套、渲染另一套」。
+            LayoutKey 把 fontScale / density / 字体 / 横竖屏 / 窗口档位 / 字号全部纳入缓存键，环境一变即重排；
+            onTextLayout 溢出反馈闭环最多两轮收缩视口；LineBreak 按每屏字数分档（窄栏/中等/长行，含 CJK 避头尾）；
+            增量窗口测量 + 最近 8 章分页缓存，15 万字长章不整章测量。
+            CI 回归扩展为 490 章 × 6 种运行时环境重排：严格连续切片守恒、进度锚点保持、断行策略动态分档，全部 PASS。
             P1 EPUB/PDF 精排与插图、TXT 编码探测、本机/HttpTTS 听书与定时停止、书摘卡、热力图、备份迁移、桌面小组件。
             P2 AI 摘要/翻译/人物图谱/问答（自带端点）、平行阅读分屏、多用户档案、漫画 CBZ、RSS 订阅、平板折叠双栏、主题商店。
             P3 完整 JS 沙箱（Rhino 禁网禁文件）、逻辑时钟冲突合并与冲突双留、整书预取断点续传、TXT/EPUB 离线导出。

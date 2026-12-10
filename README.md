@@ -2,7 +2,27 @@
 
 全新独立的 Android 阅读器工程，Kotlin + Jetpack Compose，从零实现，不复制任何 GPL / AGPL 项目源码。
 
-**当前版本 v1.2.2 / versionCode 5**：P0 主干 + P1–P5 全量能力 + 合集精排 + **全文不丢字修复**，CI 同时产出 debug 与独立签名的 release 双包。
+**当前版本 v1.3.0 / versionCode 6**：P0 主干 + P1–P5 全量能力 + 合集精排 + 全文不丢字 + **同引擎动态排版**，CI 同时产出 debug 与独立签名的 release 双包。
+
+## v1.3.0 · 同引擎动态排版（可靠性重构）
+
+调研结论：`Paint.breakText` 与 Compose `Text` 是两套排版口径。官方明确「约束边界变 1 像素就可能把词挤到下一行，引发连锁反应」，因此 v1.2.2 那套「预估宽度 + 余量 + 可滚动兜底」只是补丁，不是可靠方案。本版换用与渲染同源的测量链路：
+
+| 环节 | v1.2.2 | v1.3.0 |
+|---|---|---|
+| 测量 | `Paint.breakText` 自行切子串 | `TextMeasurer.measure()`，与 `Text` 共用同一 `TextStyle` / `Density` / `Constraints` |
+| 断行 | 自己按宽度猜 | `TextLayoutResult.getLineEnd()` 取系统真实断行偏移 |
+| 页结构 | 重新拼装的行列表 | 原文连续切片 `body[start:end]`，不改写不重排 |
+| 环境变化 | 缓存不失效，陈旧布局溢出裁切 | `LayoutKey` 含 fontScale / density / 字体 / 横竖屏 / 窗口档位 / 字号，任一变化强制重排 |
+| 溢出 | 只能靠滚动兜底 | `onTextLayout` 检测真实高度 → 收缩视口重排（最多 2 轮）+ 滚动兜底 |
+| 长章 | 逐行遍历全章 | 2400 字窗口增量测量，最近 8 章分页结果 LRU 缓存 |
+| 中文断行 | 无 | `LineBreak` 按每屏字数分档：窄栏 `Heading` / 中等 `Simple` / 长行 `Paragraph`（含 CJK 避头尾） |
+
+自定义字体 `cfg.fontPath` 也在这版真正接入渲染，并与测量共用同一 `FontFamily`。
+
+`tools/test_pagination.py` 是算法等价的 Python 回归（不是 Android 仪器测试）：490 章 × 6 种运行时环境（fontScale 1.00/1.15/1.30、高密度、平板横屏、大字窄栏）重排，断言严格连续切片守恒（页拼接 == 原文，含换行符）、同一字符偏移锚点仍落在唯一页内、断行分档随环境切换。本机与 CI 均 `PASS`。
+
+**边界**：`TextMeasurer` 仍受异步字体加载影响，靠 `onTextLayout` 闭环兜住；CLREQ 级标点挤压/悬挂是 `LineBreak.Paragraph` 提供的系统级规则，不是自建排版引擎；扫描版 PDF 的版面分析（PP-DocLayoutV2 一类）与本问题不对症，未引入。
 
 ## v1.2.2 · 文字显示不全（渲染层真 bug）
 
