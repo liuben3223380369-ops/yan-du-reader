@@ -41,7 +41,7 @@ object JsSandbox {
                 cx = RhinoContext.enter()
                 cx.optimizationLevel = -1
                 cx.languageVersion = RhinoContext.VERSION_ES6
-                cx.classShutter = ClassShutter { _ -> false }
+                cx.setClassShutter(ClassShutter { _ -> false })
                 val scope = cx.initStandardObjects()
                 ScriptableObject.putProperty(scope, "result", input)
                 ScriptableObject.putProperty(scope, "baseUrl", baseUrl)

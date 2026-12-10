@@ -41,9 +41,11 @@ class PdfBook private constructor(
             PdfBook(fd, PdfRenderer(fd))
         } catch (e: Exception) { null }
 
-        fun open(ctx: Context, uri: Uri): PdfBook? = try {
-            val pfd = ctx.contentResolver.openFileDescriptor(uri, "r") ?: return null
-            PdfBook(pfd, PdfRenderer(pfd))
-        } catch (e: Exception) { null }
+        fun open(ctx: Context, uri: Uri): PdfBook? {
+            return try {
+                val pfd = ctx.contentResolver.openFileDescriptor(uri, "r") ?: return null
+                PdfBook(pfd, PdfRenderer(pfd))
+            } catch (e: Exception) { null }
+        }
     }
 }

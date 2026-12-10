@@ -78,10 +78,9 @@ fun ReaderScreen(book: Book, state: ReaderState, onBack: () -> Unit) {
             contentText = hit
         } else {
             val ch = chapters.getOrNull(chapterIndex)
-            val local = ch == null || ch.url.startsWith("local://") ||
-                ch.url.startsWith("epub://") || ch.url.startsWith("pdf://") ||
-                ch.url.startsWith("cbz://")
-            val text = if (local) ""
+            val text = if (ch == null) ""
+            else if (ch.url.startsWith("local://") || ch.url.startsWith("epub://") ||
+                ch.url.startsWith("pdf://") || ch.url.startsWith("cbz://")) ""
             else try {
                 state.engine.content(ch, state.store.sources().firstOrNull { it.id == book.sourceId }, state.rules)
             } catch (e: Exception) { "" }
