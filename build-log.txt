@@ -45,29 +45,15 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:mergeDebugNativeLibs NO-SOURCE
 > Task :app:processDebugManifestForPackage
 > Task :app:mergeExtDexDebug
-> Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:mergeLibDexDebug
+> Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:processDebugResources
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/RuleEvaluator.kt:130:16 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type List<String>?
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/RuleEvaluator.kt:142:23 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type List<String>?
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/RuleEvaluator.kt:158:26 None of the following functions can be called with the arguments supplied: 
-public constructor Regex(pattern: String, options: Set<RegexOption>) defined in kotlin.text.Regex
-public constructor Regex(pattern: String, option: RegexOption) defined in kotlin.text.Regex
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/RuleEvaluator.kt:159:38 Unresolved reference: it
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/sync/SyncTargets.kt:77:35 Returns are not allowed for functions with expression body. Use block body in '{...}'
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/sync/SyncTargets.kt:79:47 Returns are not allowed for functions with expression body. Use block body in '{...}'
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/sync/SyncTargets.kt:142:25 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type List<String>?
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/sync/SyncTargets.kt:143:26 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type List<String>?
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/Screens.kt:260:34 Unresolved reference: clip
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/Screens.kt:370:32 Type mismatch: inferred type is List<BookSource> but List<SearchGroup> was expected
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/Screens.kt:372:21 Type mismatch: inferred type is BookSource but SearchGroup was expected
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/Screens.kt:372:29 Cannot find a parameter with this name: status
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/Screens.kt:448:46 Unresolved reference: clip
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/Screens.kt:243:32 Unresolved reference: alpha
 
 FAILURE: Build failed with an exception.
 
@@ -268,5 +254,5 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	... 2 more
 
 
-BUILD FAILED in 2m 16s
+BUILD FAILED in 2m 25s
 26 actionable tasks: 26 executed
