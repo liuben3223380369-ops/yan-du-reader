@@ -2,6 +2,15 @@
 
 全新独立的 Android 阅读器工程，Kotlin + Jetpack Compose，从零实现，不复制任何 GPL / AGPL 项目源码。
 
+## v1.1 · 美术加强（本轮）
+
+- **APP 图标**：自绘「摊开的线装书 + 墨滴 + 砚台」主视觉，导出全套 `mipmap-*`（48~192dp）、Android 自适应图标（透明前景 / 宣纸背景 / 单色主题图标）、圆形 roundIcon
+- **界面插画**：空书架纸感插画、宣纸纤维封面底纹；书架卡片改为纸纹封面 + 书脊暗边 + 木质层板投影 + 印章标签，借鉴「阅读·纸墨」的立体书架与纸墨预设思路
+- **设计系统 v2**：衬线标题 / 无衬线正文双字族、扩展色板（含 `surfaceContainerHigh`）、圆角与间距令牌、统一动效令牌 `Motion`
+- **启动字标**：书法感「砚读」+ 印章 + 淡入，1.5s 后进入主界面
+
+设计参考的公开仓库（只读设计思路，不移植任何源码）：Vetra UI（MIT）、Lyra UI、ComposeCookBook、Jetpack-Awesome-UI、awesome-web-app-design、design-resources-for-developers、Lucide / Tabler / Iconoir / Lawnicons 图标体系、CortenaUI 的黄金比例与动效令牌思想；「阅读·纸墨」与 legado-with-MD3 为 GPL-3.0，仅作视觉方向参考。
+
 ## 已落地功能（P0 主干）
 
 - **书源规则引擎**：自研 `RuleEvaluator`，支持 CSS 选择器、XPath 简化、JSONPath、正则、变量 `@put/@get`、规则链 `|`、受限脚本；`SourceEngine` 提供并发流式搜索（`Flow<SearchEvent>`）、详情、目录（含 next 分页）、正文、换源保进度、书源兼容导入

@@ -6,6 +6,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,12 +29,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yuanbao.reader.R
 import com.yuanbao.reader.content.ContentPipeline
 import com.yuanbao.reader.model.*
 import com.yuanbao.reader.source.SearchEvent
@@ -131,7 +137,13 @@ fun ReaderRoot(store: Store, engine: SourceEngine, dark: Boolean, onDarkChange: 
     val state = remember { ReaderState(store, engine) }
     var screen by remember { mutableStateOf(Screen.Bookshelf) }
     var reading by remember { mutableStateOf<Book?>(null) }
+    var splash by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
+
+    if (splash) {
+        SplashScreen(onFinish = { splash = false })
+        return
+    }
 
     if (state.message != null) {
         AlertDialog(
@@ -160,7 +172,7 @@ fun ReaderRoot(store: Store, engine: SourceEngine, dark: Boolean, onDarkChange: 
                             Screen.Stats -> "阅读统计"
                             Screen.Settings -> "设置"
                         },
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.titleLarge
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -209,6 +221,12 @@ private fun BookshelfScreen(state: ReaderState, onOpen: (Book) -> Unit) {
         uri?.let { state.importLocal(ctx, it) }
     }
     var pendingDelete by remember { mutableStateOf<Book?>(null) }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val enter by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(Motion.Enter), label = "shelfEnter"
+    )
 
     if (pendingDelete != null) {
         AlertDialog(
@@ -222,21 +240,29 @@ private fun BookshelfScreen(state: ReaderState, onOpen: (Book) -> Unit) {
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().alpha(enter)) {
         if (state.books.isEmpty()) {
             Column(
                 Modifier.align(Alignment.Center).padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("书架空空", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(10.dp))
+                Image(
+                    painter = painterResource(R.drawable.empty_shelf),
+                    contentDescription = "空书架",
+                    modifier = Modifier.size(220.dp).clip(ShapeTokens.Medium)
+                )
+                Spacer(Modifier.height(18.dp))
+                Text("书架空空", style = MaterialTheme.typography.titleLarge,
+                    color = Paper.Ink)
+                Spacer(Modifier.height(8.dp))
                 Text("导入自有 TXT / EPUB，或去「发现」配置书源。\n应用不预置任何内容与书源。",
-                    fontSize = 13.sp, textAlign = TextAlign.Center,
+                    fontSize = 12.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(22.dp))
-                Button(onClick = { launcher.launch(arrayOf("text/plain", "application/epub+zip", "*/*")) }) {
-                    Text("导入本地书籍")
-                }
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = { launcher.launch(arrayOf("text/plain", "application/epub+zip", "*/*")) },
+                    shape = ShapeTokens.Medium
+                ) { Text("导入本地书籍") }
             }
         } else {
             LazyVerticalGrid(
@@ -258,39 +284,88 @@ private fun BookshelfScreen(state: ReaderState, onOpen: (Book) -> Unit) {
                     ) {
                         Box(
                             Modifier.fillMaxWidth().height(150.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color(0xFFD9C3B0), Color(0xFF8C6A55)
-                                        )
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
+                                .clip(ShapeTokens.Cover)
                         ) {
-                            Text(
-                                book.name.take(1),
-                                fontSize = 46.sp,
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold
+                            Image(
+                                painter = painterResource(R.drawable.paper_cover),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
+                            // 书脊暗边 + 一道赭线，制造纸书立在架上的深度
+                            Box(
+                                Modifier.fillMaxHeight().width(9.dp)
+                                    .background(Brush.horizontalGradient(
+                                        listOf(Color(0x3A4A3527), Color(0x00000000))
+                                    ))
+                            )
+                            Box(Modifier.fillMaxHeight().width(2.dp)
+                                .background(Paper.Accent.copy(alpha = 0.55f)))
+                            Column(
+                                Modifier.align(Alignment.Center).padding(start = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    book.name.take(1),
+                                    fontFamily = FontFamily.Serif,
+                                    fontSize = 44.sp,
+                                    color = Paper.WoodDeep,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Box(Modifier.width(22.dp).height(1.dp)
+                                    .background(Paper.Accent.copy(alpha = 0.5f)))
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    book.name.take(4),
+                                    fontFamily = FontFamily.Serif,
+                                    fontSize = 9.sp,
+                                    letterSpacing = 1.sp,
+                                    color = Paper.InkSoft,
+                                    maxLines = 1
+                                )
+                            }
                             if (book.origin == "local") {
-                                Text("本地", modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
-                                    fontSize = 10.sp, color = Color.White)
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).padding(6.dp)
+                                        .clip(ShapeTokens.Small)
+                                        .background(Paper.Accent.copy(alpha = 0.9f))
+                                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                                ) { Text("本地", fontSize = 9.sp, color = Color.White) }
+                            }
+                            if (ratio > 0f) {
+                                LinearProgressIndicator(
+                                    progress = ratio,
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                        .fillMaxWidth().height(2.dp),
+                                    color = Paper.Accent,
+                                    trackColor = Color.Transparent
+                                )
                             }
                         }
+                        // 木质层板投影
+                        Box(
+                            Modifier.fillMaxWidth().height(3.dp)
+                                .background(Brush.horizontalGradient(
+                                    listOf(
+                                        Paper.Wood.copy(alpha = 0.22f),
+                                        Paper.WoodDeep.copy(alpha = 0.42f),
+                                        Paper.Wood.copy(alpha = 0.22f)
+                                    )
+                                ))
+                        )
                         Spacer(Modifier.height(7.dp))
                         Text(book.name, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(book.author.ifBlank { "佚名" }, fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(4.dp))
-                        LinearProgressIndicator(
-                            progress = ratio,
-                            modifier = Modifier.fillMaxWidth().height(2.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            if (ratio > 0f) "已读 ${(ratio * 100).toInt()}%" else "未读",
+                            fontSize = 10.sp,
+                            color = if (ratio > 0f) Paper.Accent
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
