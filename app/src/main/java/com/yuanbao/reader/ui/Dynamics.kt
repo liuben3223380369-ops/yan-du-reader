@@ -156,6 +156,11 @@ object MotionTokens {
             "scroll" ->
                 (fadeIn(tween(160)) + slideInVertically(tween(240, easing = EaseOut)) { (it / 3) * dir }) togetherWith
                     (fadeOut(tween(140)) + slideOutVertically(tween(220)) { (-it / 3) * dir })
+            "curtain" -> // 仿真：新页从略缩小处铺开，旧页轻微放大淡出，模拟纸页掀起
+                (fadeIn(tween(200)) +
+                    scaleIn(initialScale = 0.93f, animationSpec = tween(Motion.Page, easing = EaseOut))) togetherWith
+                    (fadeOut(tween(Motion.Page)) +
+                        scaleOut(targetScale = 1.05f, animationSpec = tween(Motion.Page, easing = EaseOut)))
             else -> // cover：新页整幅覆盖，旧页轻微左移并压暗，层次更接近纸书
                 (fadeIn(tween(170)) + slideInHorizontally(tween(Motion.Page, easing = EaseOut)) { it * dir }) togetherWith
                     (fadeOut(tween(Motion.Page)) +
@@ -265,11 +270,12 @@ fun SidePanel(state: ReaderState, spec: LayoutSpec, onOpen: (Book) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 20.sp)
             } else {
                 Card(
-                    Modifier.fillMaxWidth().clip(ShapeTokens.Medium),
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(ShapeTokens.Medium)
+                        .clickable { onOpen(recent) },
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    onClick = { onOpen(recent) }
+                    )
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text(recent.name, fontSize = 13.sp, maxLines = 2)
@@ -308,9 +314,9 @@ private fun StatRow(label: String, value: String) {
 fun AdaptiveRail(current: Screen, onSelect: (Screen) -> Unit) {
     val entries = listOf(
         Screen.Bookshelf to "书架" to Icons.Default.Home,
-        Screen.Discover to "发现" to Icons.Default.Search,
+        Screen.Discover to "分类" to Icons.Default.Search,
         Screen.Stats to "统计" to Icons.Default.DateRange,
-        Screen.Settings to "设置" to Icons.Default.Settings
+        Screen.Settings to "我的" to Icons.Default.Settings
     )
     NavigationRail(
         containerColor = MaterialTheme.colorScheme.surface,

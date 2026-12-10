@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -129,6 +130,7 @@ fun ReaderRoot(
     store: Store,
     engine: SourceEngine,
     dark: Boolean,
+    volumeTurn: Int = 0,
     onDarkChange: (Boolean) -> Unit,
     onAppearanceChanged: () -> Unit = {}
 ) {
@@ -157,7 +159,11 @@ fun ReaderRoot(
         label = "readerEnter"
     ) { book ->
         if (book != null) {
-            ReaderScreen(book = book, state = state, onBack = { reading = null })
+            ReaderScreen(
+                book = book, state = state,
+                onBack = { reading = null },
+                volumeTurn = volumeTurn
+            )
         } else {
             MainScaffold(
                 state = state, screen = screen, onSelect = { screen = it },
@@ -209,9 +215,9 @@ private fun MainScaffold(
         val spec = rememberLayoutSpec(maxWidth, maxHeight, reduceMotion)
         val title = when (screen) {
             Screen.Bookshelf -> "书架"
-            Screen.Discover -> "发现"
+            Screen.Discover -> "分类"
             Screen.Stats -> "阅读统计"
-            Screen.Settings -> "设置"
+            Screen.Settings -> "我的"
         }
         val topBar: @Composable () -> Unit = {
             TopAppBar(
@@ -290,9 +296,9 @@ private fun BottomNav(current: Screen, onSelect: (Screen) -> Unit) {
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         val entries = listOf(
             Screen.Bookshelf to "书架" to Icons.Default.Home,
-            Screen.Discover to "发现" to Icons.Default.Search,
+            Screen.Discover to "分类" to Icons.Default.Search,
             Screen.Stats to "统计" to Icons.Default.DateRange,
-            Screen.Settings to "设置" to Icons.Default.Settings
+            Screen.Settings to "我的" to Icons.Default.Settings
         )
         entries.forEach { (pair, icon) ->
             val (target, label) = pair
@@ -313,6 +319,7 @@ private fun BookshelfScreen(state: ReaderState, spec: LayoutSpec, onOpen: (Book)
         uri?.let { state.importLocal(ctx, it) }
     }
     var pendingDelete by remember { mutableStateOf<Book?>(null) }
+    var listMode by remember { mutableStateOf(false) }   // 网格 / 列表双形态
     var ready by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
     val reduce = spec.reduceMotion
@@ -373,7 +380,7 @@ private fun BookshelfScreen(state: ReaderState, spec: LayoutSpec, onOpen: (Book)
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(spec.gridColumns),
+                columns = GridCells.Fixed(if (listMode) 1 else spec.gridColumns),
                 contentPadding = PaddingValues(
                     horizontal = spec.horizontalMarginDp.dp, vertical = 12.dp
                 ),
@@ -389,6 +396,14 @@ private fun BookshelfScreen(state: ReaderState, spec: LayoutSpec, onOpen: (Book)
                         Text("共 ${state.books.size} 册", fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.weight(1f))
+                        AssistChip(
+                            onClick = { listMode = !listMode },
+                            label = { Text(if (listMode) "▤ 列表" else "▦ 网格", fontSize = 10.sp) },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                            )
+                        )
+                        Spacer(Modifier.width(6.dp))
                         // 让动态适配可见：列数/栏位/横竖屏随窗口实时变化
                         AssistChip(
                             onClick = { },
@@ -423,7 +438,8 @@ private fun BookshelfScreen(state: ReaderState, spec: LayoutSpec, onOpen: (Book)
                             .pressable(src, reduce)
                     ) {
                         Box(
-                            Modifier.fillMaxWidth().height(spec.coverHeightDp.dp)
+                            Modifier.fillMaxWidth()
+                                .height(if (listMode) 108.dp else spec.coverHeightDp.dp)
                                 .clip(ShapeTokens.Cover)
                         ) {
                             Image(
@@ -495,6 +511,23 @@ private fun BookshelfScreen(state: ReaderState, spec: LayoutSpec, onOpen: (Book)
                             color = if (ratio > 0f) Paper.Accent
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        // 列表态信息密度必须高于网格态，否则双形态没有意义
+                        if (listMode) {
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                "$total 章 · ${book.author.ifBlank { "佚名" }} · " +
+                                    if (book.origin == "local") "本地导入" else "书源",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            LinearProgressIndicator(
+                                progress = ratio,
+                                modifier = Modifier.fillMaxWidth().height(3.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        }
                     }
                 }
             }

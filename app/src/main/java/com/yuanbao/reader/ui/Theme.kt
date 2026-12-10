@@ -44,14 +44,16 @@ object Paper {
     val WoodDeep = Color(0xFF8C6A55)
 
     fun background(name: String, dark: Boolean): Color = when {
-        dark -> if (name == "night") Night else PaperDark
+        dark -> if (name == "night" || name == "ink") Night else PaperDark
         name == "sepia" -> Sepia
         name == "green" -> Green
+        name == "mist" -> Color(0xFFE8EEF6)
         name == "night" -> Night
+        name == "ink" -> Color(0xFF0B0B0C)
         else -> Paper
     }
     fun foreground(name: String, dark: Boolean): Color = when {
-        dark || name == "night" -> InkDark
+        dark || name == "night" || name == "ink" -> InkDark
         else -> Ink
     }
 }

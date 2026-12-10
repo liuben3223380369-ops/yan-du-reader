@@ -6,6 +6,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import com.yuanbao.reader.model.ReadConfig
@@ -93,6 +94,10 @@ object Paginator {
             lineHeight = (cfg.fontSize * cfg.lineSpacing).sp,
             letterSpacing = cfg.letterSpacing.sp,
             textAlign = if (cfg.justify) TextAlign.Justify else TextAlign.Start,
+            textIndent = TextIndent(
+                firstLine = (cfg.firstLineIndent * cfg.fontSize).sp,
+                restLine = 0.sp
+            ),
             lineBreak = lineBreakFor(tier),
             fontFamily = fontFamily,
             color = color

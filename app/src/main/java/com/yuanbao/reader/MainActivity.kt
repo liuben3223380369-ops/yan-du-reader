@@ -1,6 +1,7 @@
 package com.yuanbao.reader
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -13,6 +14,17 @@ import com.yuanbao.reader.ui.ReaderRoot
 import com.yuanbao.reader.ui.ThemeStore
 
 class MainActivity : ComponentActivity() {
+    /** 音量键翻页：Activity 层拦截后以计数器下发给阅读页，避免 Compose 抢不到硬件键。 */
+    private val volumeTurn = mutableStateOf(0)
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            volumeTurn.value += if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) -1 else 1
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as ReaderApp
@@ -29,6 +41,7 @@ class MainActivity : ComponentActivity() {
                     store = app.store,
                     engine = app.engine,
                     dark = dark,
+                    volumeTurn = volumeTurn.value,
                     onDarkChange = { dark = it; app.store.saveDarkMode(it) },
                     onAppearanceChanged = {
                         themeId = ThemeStore.load(app.store)

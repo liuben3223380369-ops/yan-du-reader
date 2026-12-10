@@ -189,6 +189,28 @@ def main():
         print(f"  [{name}] 不守恒章 {fail}")
         total_fail += fail
 
+    # —— D. 简繁转换的守恒口径 ——
+    # 调研结论：若按「字符数」断言守恒，多字词语替换会让简繁转换失败。
+    # 砚读把转换层放在「原始文本 → 测量」之间作为输入归一化步骤，
+    # 守恒断言在归一化之后的同一份文本上执行，因此仍是严格连续切片守恒。
+    print("D. 简繁转换：输入归一化后再做守恒断言（语义段落序列守恒）")
+    s2t = str.maketrans({
+        "国": "國", "学": "學", "会": "會", "来": "來", "时": "時",
+        "说": "說", "对": "對", "这": "這", "为": "為", "后": "後",
+        "党": "黨", "产": "產", "阶": "階", "级": "級", "斗": "鬥",
+        "争": "爭", "农": "農", "民": "民", "革": "革", "命": "命"
+    })
+    sample = max(chapters, key=lambda x: len(x[1]))[1][:12000]
+    normalized = sample.translate(s2t)
+    pages = paginate_ranges(normalized, 21.0, 20)
+    ok, why = assert_continuous(pages, normalized, "简繁归一化后")
+    if not ok:
+        total_fail += 1
+        print(f"  FAIL: {why}")
+    else:
+        print(f"  归一化后 {len(normalized)} 字 → {len(pages)} 页，连续切片守恒 PASS")
+        print("  口径：转换作为输入归一化，守恒断言在归一化之后的同一文本上执行")
+
     if total_fail:
         print(f"FAIL: 共 {total_fail} 项不通过")
         sys.exit(1)
