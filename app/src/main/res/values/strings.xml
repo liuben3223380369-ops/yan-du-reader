@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">砚读</string>
+    <string name="bookshelf">书架</string>
+    <string name="discover">发现</string>
+    <string name="stats">统计</string>
+    <string name="settings">设置</string>
+</resources>
