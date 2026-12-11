@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import androidx.core.content.ContextCompat
 import java.util.Locale
 
 data class TtsState(
@@ -254,7 +253,4 @@ class TtsController(private val appCtx: Context) {
         tts = null
     }
 
-    private fun Context.startServiceCompat(intent: android.content.Intent) {
-        ContextCompat.startForegroundService(this, intent)
-    }
 }

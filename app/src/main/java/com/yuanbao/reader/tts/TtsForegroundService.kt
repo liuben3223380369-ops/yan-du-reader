@@ -33,16 +33,16 @@ class TtsForegroundService : Service() {
         private const val ACTION_NEXT = "com.yuanbao.reader.tts.NEXT"
         private const val ACTION_PREV = "com.yuanbao.reader.tts.PREV"
 
-        @Volatile private var controller: TtsController? = null
+        @Volatile private var ttsController: TtsController? = null
 
         fun start(ctx: Context, tts: TtsController) {
-            controller = tts
+            ttsController = tts
             val i = Intent(ctx, TtsForegroundService::class.java)
             ContextCompat.startForegroundService(ctx, i)
         }
 
         fun stop(ctx: Context) {
-            controller = null
+            ttsController = null
             ctx.stopService(Intent(ctx, TtsForegroundService::class.java))
         }
     }
@@ -57,11 +57,11 @@ class TtsForegroundService : Service() {
             setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
                 MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS)
             setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() { controller?.resume(); refresh() }
-                override fun onPause() { controller?.pause(); refresh() }
-                override fun onSkipToNext() { controller?.next(); refresh() }
-                override fun onSkipToPrevious() { controller?.prev(); refresh() }
-                override fun onStop() { controller?.stop(); stopSelf(); refresh() }
+                override fun onPlay() { ttsController?.resume(); refresh() }
+                override fun onPause() { ttsController?.pause(); refresh() }
+                override fun onSkipToNext() { ttsController?.next(); refresh() }
+                override fun onSkipToPrevious() { ttsController?.prev(); refresh() }
+                override fun onStop() { ttsController?.stop(); stopSelf(); refresh() }
             })
             isActive = true
         }
@@ -70,10 +70,10 @@ class TtsForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         MediaButtonReceiver.handleIntent(session, intent)
         when (intent?.action) {
-            ACTION_STOP -> { controller?.stop(); stopSelf(); return START_NOT_STICKY }
-            ACTION_TOGGLE -> controller?.toggle()
-            ACTION_NEXT -> controller?.next()
-            ACTION_PREV -> controller?.prev()
+            ACTION_STOP -> { ttsController?.stop(); stopSelf(); return START_NOT_STICKY }
+            ACTION_TOGGLE -> ttsController?.toggle()
+            ACTION_NEXT -> ttsController?.next()
+            ACTION_PREV -> ttsController?.prev()
         }
         refresh()
         startForeground(NOTIFICATION_ID, buildNotification())
@@ -81,7 +81,7 @@ class TtsForegroundService : Service() {
     }
 
     private fun refresh() {
-        val st = controller?.snapshot() ?: TtsState()
+        val st = ttsController?.snapshot() ?: TtsState()
         val state = if (st.playing) PlaybackStateCompat.STATE_PLAYING
         else PlaybackStateCompat.STATE_PAUSED
         session.setPlaybackState(
@@ -111,7 +111,7 @@ class TtsForegroundService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val st = controller?.snapshot() ?: TtsState()
+        val st = ttsController?.snapshot() ?: TtsState()
         val title = if (st.currentSentence.isNotBlank()) st.currentSentence.take(42)
         else "砚读 · 听书"
         val sub = if (st.sentenceCount > 0)
