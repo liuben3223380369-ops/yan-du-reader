@@ -109,7 +109,7 @@ def main():
     rail = src("ui/Dynamics.kt")
     shell = src("ui/shell/ReaderShell.kt")
     prof = src("ui/feature/profile/ProfileScreen.kt")
-    for k in ["Screen.Bookshelf, Home, Category, Search, Settings, Stats"]:
+    for k in ["enum class Screen { Bookshelf, Home, Category, Search, Settings, Stats }"]:
         check(k in st, f"Screen 枚举: {k}")
     for k in ['NavItem(Screen.Bookshelf, "书架", "架")',
               'NavItem(Screen.Home, "首页", "首")',
@@ -162,7 +162,7 @@ def main():
     check("## v4.6.0" in r and "Bento" in r and "Gutendex" in r,
           "README 记录 UI 调研与公版目录结论")
     lic = read("LICENSES.md")
-    check("公版书目元数据" in lic and "Gutendex" in lic, "许可证白名单说明内置元数据边界")
+    check("公版书目索引" in lic and "Gutendex" in lic, "许可证白名单说明内置元数据边界")
     for f in ["tools/test_sources.py", "tools/test_compat.py", "tools/test_full.py",
               "tools/test_ux.py", "tools/test_dynamic.py", "tools/test_search.py",
               "tools/test_browser.py", "tools/test_deep.py"]:
