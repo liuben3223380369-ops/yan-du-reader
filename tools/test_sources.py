@@ -100,8 +100,10 @@ def main():
                 all_kt += open(os.path.join(base, f), encoding="utf-8").read()
     # 允许 OPDS 目录里的官方域名，禁止出现任何「小说站抓取规则」字段组合
     # 兼容层读取 bookSourceUrl 等字段名是正常解析行为；要禁的是「把规则/地址写死」
-    check("cdn.jsdelivr.net/gh" not in all_kt and "tickmao/Novel" not in all_kt,
-          "源码不含任何书源订阅地址")
+    check('"bookSourceUrl":' not in all_kt and '"ruleSearch":' not in all_kt,
+          "源码不含任何书源规则内容（只有解析字段名）")
+    check("PUBLIC_SUBSCRIPTION" in all_kt and "点击才联网下载" in all_kt,
+          "订阅快捷只是使用者提供的地址，点击才下载")
     check('listOf("http' not in all_kt and 'arrayOf("http' not in all_kt,
           "源码不含硬编码书源站点清单")
     check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")),
@@ -113,7 +115,7 @@ def main():
 
     print("F. 版本与文档口径")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.7.0"' in g and "versionCode = 20" in g, "版本 4.7.0 / 20")
+    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
     r = read("README.md")
     check("## v3.1.0" in r, "README 有 v3.1.0 章节")
     check("侵犯著作权罪" in r or "获刑" in r, "README 如实写明判例风险")

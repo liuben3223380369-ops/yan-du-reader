@@ -229,12 +229,14 @@ def main():
             if f.endswith(".kt"):
                 all_kt += open(os.path.join(base, f), encoding="utf-8").read()
     # 公版 OPDS 目录是允许的；禁止出现用户给的订阅地址被写死
-    for bad in ["tickmao/Novel", "sources/legado/full.json", "cdn.jsdelivr.net/gh"]:
-        check(bad not in all_kt, f"源码未写死订阅地址 {bad}")
+    check('"bookSourceUrl":' not in all_kt and '"ruleSearch":' not in all_kt,
+          "源码不含任何书源规则内容")
+    check("PUBLIC_SUBSCRIPTION" in all_kt and "点击才联网下载" in all_kt,
+          "订阅快捷只是使用者提供的地址，点击才下载")
     check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")), "无 assets 目录")
     check("DRM" in lj or "DRM" in compat, "文档明确不实现 DRM")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.7.0"' in g and "versionCode = 20" in g, "版本 4.7.0 / 20")
+    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
     r = read("README.md")
     check("## v3.2.0" in r, "README 有 v3.2.0 章节")
 

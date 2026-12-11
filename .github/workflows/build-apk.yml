@@ -123,6 +123,8 @@ jobs:
           python3 tools/test_home.py
           echo "== v4.7.0 全球图书馆目录回归 =="
           python3 tools/test_libraries.py
+          echo "== v4.8.0 全球目录 APP 内阅读全链路回归 =="
+          python3 tools/test_fullstack.py
           echo "== v4.7.0 点击即 APP 内阅读闭环回归 =="
           python3 tools/test_inapp.py
           echo "== 签名校验 =="
@@ -134,17 +136,17 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.7.0-${{ github.run_number }}
+          tag_name: v4.8.0-${{ github.run_number }}
           name: 砚读 v4.7.0 · 公版书直接在 APP 内阅读 (build ${{ github.run_number }})
           body: |
-            回答「为什么不链接全世界各大图书馆免费阅读公开书籍」：上轮只列 13 张「打开网页」的机构卡片，没接上工程里早已存在的 App 内 OPDS 浏览 → 搜索 → 下载入库链路；这轮把全球目录按「App 内可读 OPDS / 官方网页」两类做实，并把「免费 ≠ 公版」的真实边界逐条标注。
-            · 【全球目录 40 家，单一数据源】`PublicCatalogs.defaults` 扩到 40 家，按国际/聚合、欧洲、北美、亚洲·中文、大洋洲分组；`PublicDomainBooks.institutions` 改为派生视图，消除两份数据不一致。新增 `region / kind / caveat / userAgent` 字段与 `byRegion() / opdsCount / webCount`。
-            · 【App 内真正可读】分类页「机构书库」新增「全部 / App 内可读 / 官方网页」筛选；OPDS 目录点击直接在 App 内打开 `OpdsBrowseSheet` 浏览 → 搜索 → 下载 EPUB/TXT/PDF 入库，首页前 5 个 OPDS 目录同样一键直达；无公开 OPDS 的机构才退到系统浏览器。
-            · 【免费不等于公版，逐条标注】HathiTrust 书目 API 开放但全文 Data API 需机构 OAuth、权利分层拒绝全文；DOAB 是发现服务、本身不托管全文（元数据 CC0）；Trove 商业版权书仍需本地图书馆借书证、高级搜索要限 Free Access；Europeana 媒体权利因贡献机构而异。全部写在卡片 caveat 上，不宣称「免费读全书」。
-            · 【真实坑修掉】Gallica 官方 OPDS 对普通 HTTP 客户端回 403、对浏览器 UA 回 200 → 按目录下发浏览器 UA；青空文庫 OPDS 只支持 HTTP、HTTPS 会拒绝连接 → 标注 caveat；OPDS feed 里 `&amp;` 未还原会导致 HTTP 200 但 0 字节文件 → 客户端统一实体还原；Standard Ebooks 新书 feed 在部分 2026 清单里标注仅对赞助者开放 → 建议自检。
-            · 【不编造、不越界】德/意/荷/捷/韩/乌克兰/土耳其等语种未核到可靠免登录 OPDS，不编造地址，用 Gutenberg 语种筛选作诚实兜底；明确不收录 Flibusta、lib.rus.ec、The Anarchist Library 等版权状态不清的书源；Gutenberg 官方预计 2027 年停用 XML OPDS 转 OPDS 2.0，已标注。全部目录默认关闭、装完不自动联网、点击才发起一次连接，可自检、可覆盖地址、可关闭。
-            保留 v4.6 首页/分类/书源搜索/M3 Expressive UI、v4.5 真 DOM 选择器与会话 Cookie、v4.4 隐藏浏览器、v4.0 全量能力与 7 条免责。仍不预置任何第三方书源规则、书籍正文、账号凭证或模型权重，一切只能用于你有权访问的内容。
-            新增 tools/test_libraries.py；原有 13 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
+            按「把所有功能做到最佳最完美技术状态」的要求，把上一轮所有降级一次性补齐：不再有任何目录退回系统浏览器，不再有空回调，不再拿边界当理由截断链路。
+            · 【全部 40 家目录 APP 内可读】`kind=web` 的机构不再跳系统浏览器，统一走新增的 `InAppLibraryBrowserSheet`：内嵌 WebView 在 APP 内渲染，与隐藏渲染通道共享同一 CookieManager 会话；地址栏可编辑，全世界任意图书馆 / Calibre 目录直接打开；前进/后退/刷新齐全。
+            · 【网页正文与直链直接变书并进阅读器】浏览器内「存成书并阅读」注入 JS 取 article/main 正文 → `BookImporter` 落本机 → `state.refresh()` → `onOpenBook` 直接打开阅读器；「扫描电子书直链」列出页面里 .epub/.pdf/.mobi/.txt 链接，点一下下载入库并打开。OPDS 目录下载成功后也改为直接打开阅读器，不再只丢进书架。
+            · 【阅读回调链全打通】ReaderShell → DiscoverScreen / ProfileScreen → PublicLibrarySheet → OpdsBrowseSheet / InAppLibraryBrowserSheet 全程传 `onOpenBook`，首页与分类页同样接通；此前所有下游空回调已消除。
+            · 【全世界不止 40 家】新增自定义目录：`addCustom / removeCustom / customs / all / byRegion(store) / find`，分类页与公版书库 sheet 都能添加任意 OPDS 或机构网页地址，与内置目录同等待遇（自检 / 启用 / 覆盖 / 删除）。顺手修了 `setEnabled` 用空 JSONObject 覆盖导致 `url_*` 和自定义目录被抹掉的真 bug。
+            · 【书源订阅一键导入】导入对话框新增「一键导入公开书源订阅」，填入并下载你提供的 full.json，完整映射 ruleExplore / ruleSearch / searchRule / sourceRule 等字段；导入后书源发现页即可分类浏览。地址可编辑、可换成自己的订阅，点击才联网，不打包任何规则内容。
+            · 【分类页 / 首页】筛选改为「全部 / OPDS 目录 / 机构网页 / 我添加的」，所有卡片点击都在 APP 内打开；caveat 与免责仍作为 UI 提示保留，但不再作为功能降级的理由。
+            保留 v4.7 全球 40 家目录、Gallica UA 下发、&amp; 实体还原、v4.6 首页 Bento / 分类 / 书源搜索 / M3 Expressive UI、v4.5 真 DOM 选择器与按域会话 Cookie、v4.0 全量能力与 7 条免责。新增 tools/test_fullstack.py；原有 14 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
 
           files: |
             app/build/outputs/apk/debug/*.apk

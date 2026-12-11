@@ -53,7 +53,8 @@ fun ProfileScreen(
     dark: Boolean,
     onDarkChange: (Boolean) -> Unit,
     onAppearanceChanged: () -> Unit,
-    onOpenStats: () -> Unit = {}
+    onOpenStats: () -> Unit = {},
+    onOpenBook: (com.yuanbao.reader.model.Book) -> Unit = {}
 ) {
     val ctx = LocalContext.current
     var page by remember { mutableStateOf<ProfilePage?>(null) }
@@ -186,7 +187,8 @@ fun ProfileScreen(
 
     when (toolSheet) {
         "probe" -> SourceProbeSheet(state, scope, onDismiss = { toolSheet = null })
-        "library" -> PublicLibrarySheet(state, scope, onDismiss = { toolSheet = null })
+        "library" -> PublicLibrarySheet(state, scope, onOpenBook = onOpenBook,
+            onDismiss = { toolSheet = null })
         "import" -> SourceImportDialog(state, scope, onDismiss = { toolSheet = null })
         "credentials" -> CredentialsSheet(state, onDismiss = { toolSheet = null })
         "ocr" -> OcrSheet(state, scope, onDismiss = { toolSheet = null })

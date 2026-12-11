@@ -208,13 +208,6 @@ object PublicCatalogs {
             caveat = "高级搜索需把 Access 限为 Free Access；商业版权书仍需本地图书馆借书证")
     )
 
-    /** 按大洲 / 区域分组，供分类页渲染。 */
-    fun byRegion(): List<Pair<String, List<PublicCatalog>>> =
-        defaults.groupBy { it.region }.toSortedMap().map { it.key to it.value }
-
-    val opdsCount: Int get() = defaults.count { it.kind == "opds" }
-    val webCount: Int get() = defaults.count { it.kind == "web" }
-
     private const val KEY = "opds.json"
 
     /** 用户手动启用过的目录 id。默认空 —— 装完不自动联网、不自动拉内容。 */
@@ -224,11 +217,14 @@ object PublicCatalogs {
     }
 
     fun setEnabled(store: Store, id: String, on: Boolean) {
+        // v4.8：必须基于原 JSON 改写，否则会把 url_* / customs 一起抹掉
+        val o = store.raw(KEY)
         val cur = enabled(store).toMutableSet()
         if (on) cur.add(id) else cur.remove(id)
         val a = JSONArray()
         cur.sorted().forEach { a.put(it) }
-        store.saveRaw(KEY, JSONObject().put("enabled", a))
+        o.put("enabled", a)
+        store.saveRaw(KEY, o)
     }
 
     /** 用户可覆盖的地址（服务换域名时不必等发版）。 */
@@ -240,6 +236,69 @@ object PublicCatalogs {
         o.put("url_$id", url.trim())
         store.saveRaw(KEY, o)
     }
+
+    // ---- 自定义目录：全世界的图书馆不止内置这 40 家 ----
+
+    /** 使用者自己添加的任意 OPDS / 图书馆目录，与内置目录同等待遇。 */
+    fun customs(store: Store): List<PublicCatalog> {
+        val a = store.raw(KEY).optJSONArray("customs") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            val id = o.optString("id"); val url = o.optString("url")
+            if (id.isBlank() || url.isBlank()) return@mapNotNull null
+            PublicCatalog(
+                id = id, name = o.optString("name").ifBlank { id }, url = url,
+                language = o.optString("language").ifBlank { "自定义" },
+                rights = o.optString("rights").ifBlank { "以来源机构标注为准" },
+                note = o.optString("note").ifBlank { "使用者自行添加的目录" },
+                region = "我添加的目录",
+                kind = o.optString("kind").ifBlank { "opds" },
+                caveat = o.optString("caveat"),
+                userAgent = o.optString("userAgent")
+            )
+        }
+    }
+
+    fun addCustom(store: Store, name: String, url: String, kind: String = "opds") {
+        val o = store.raw(KEY)
+        val a = o.optJSONArray("customs") ?: JSONArray()
+        val id = "custom-" + System.currentTimeMillis().toString(36)
+        a.put(JSONObject()
+            .put("id", id).put("name", name.trim().ifBlank { "我的图书馆" })
+            .put("url", url.trim()).put("kind", kind)
+            .put("language", "自定义").put("rights", "以来源机构标注为准")
+            .put("note", "使用者自行添加的目录"))
+        o.put("customs", a)
+        store.saveRaw(KEY, o)
+    }
+
+    fun removeCustom(store: Store, id: String) {
+        val o = store.raw(KEY)
+        val a = o.optJSONArray("customs") ?: return
+        val out = JSONArray()
+        for (i in 0 until a.length()) {
+            val e = a.optJSONObject(i) ?: continue
+            if (e.optString("id") != id) out.put(e)
+        }
+        o.put("customs", out)
+        val enabledIds = enabled(store).toMutableSet().apply { remove(id) }
+        val ea = JSONArray(); enabledIds.sorted().forEach { ea.put(it) }
+        o.put("enabled", ea)
+        store.saveRaw(KEY, o)
+    }
+
+    /** 内置 + 自定义，统一出口。 */
+    fun all(store: Store): List<PublicCatalog> = defaults + customs(store)
+
+    /** 按大洲 / 区域分组（含自定义），供分类页与书库 sheet 渲染。 */
+    fun byRegion(store: Store): List<Pair<String, List<PublicCatalog>>> =
+        all(store).groupBy { it.region }.toSortedMap().map { it.key to it.value }
+
+    fun find(store: Store, id: String): PublicCatalog? = all(store).firstOrNull { it.id == id }
+
+    val opdsCount: Int get() = defaults.count { it.kind == "opds" }
+    val webCount: Int get() = defaults.count { it.kind == "web" }
+
 }
 
 data class OpdsEntry(

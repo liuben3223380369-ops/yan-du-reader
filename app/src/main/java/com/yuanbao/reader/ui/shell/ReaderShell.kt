@@ -153,7 +153,7 @@ private fun MainShell(
                     Screen.Bookshelf -> BookshelfScreen(state, spec, onOpen)
                     Screen.Home -> HomeScreen(state, scope, reduceMotion, onOpen, onSelect)
                     Screen.Category -> CategoryScreen(state, scope, onOpen)
-                    Screen.Search -> DiscoverScreen(state, scope)
+                    Screen.Search -> DiscoverScreen(state, scope, onOpenBook = onOpen)
                     Screen.Stats -> StatsScreen(state)
                     Screen.Settings -> ProfileScreen(
                         state = state,
@@ -161,7 +161,8 @@ private fun MainShell(
                         dark = dark,
                         onDarkChange = onDarkChange,
                         onAppearanceChanged = onAppearanceChanged,
-                        onOpenStats = { onSelect(Screen.Stats) }
+                        onOpenStats = { onSelect(Screen.Stats) },
+                        onOpenBook = onOpen
                     )
                 }
             }

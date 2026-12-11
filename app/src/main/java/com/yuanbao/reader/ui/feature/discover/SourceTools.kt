@@ -27,7 +27,10 @@ import com.yuanbao.reader.source.OpdsCatalog
 import com.yuanbao.reader.source.OpdsFeed
 import com.yuanbao.reader.source.ProbeLevel
 import com.yuanbao.reader.source.ProbeResult
+import com.yuanbao.reader.source.PublicCatalog
 import com.yuanbao.reader.source.PublicCatalogs
+import com.yuanbao.reader.ui.components.InAppLibraryBrowserSheet
+import com.yuanbao.reader.model.Book
 import com.yuanbao.reader.source.SourceValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -175,12 +178,17 @@ private fun ProbeCard(r: ProbeResult) {
  * 不预置任何书籍正文、不预置任何第三方小说站抓取规则。
  */
 @Composable
-fun PublicLibrarySheet(state: ReaderState, scope: CoroutineScope, onDismiss: () -> Unit) {
+fun PublicLibrarySheet(
+    state: ReaderState, scope: CoroutineScope,
+    onOpenBook: (Book) -> Unit = {},
+    onDismiss: () -> Unit
+) {
     val ctx = LocalContext.current
     val client = remember { OpdsCatalog() }
     var tick by remember { mutableStateOf(0) }
     val enabled = remember(tick) { PublicCatalogs.enabled(state.store) }
     var openFeed by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    var browseWeb by remember { mutableStateOf<PublicCatalog?>(null) }
     var checks by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -198,7 +206,52 @@ fun PublicLibrarySheet(state: ReaderState, scope: CoroutineScope, onDismiss: () 
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
 
-            PublicCatalogs.byRegion().forEach { (region, list) ->
+            var addName by remember { mutableStateOf("") }
+            var addUrl by remember { mutableStateOf("") }
+            var addKind by remember { mutableStateOf("opds") }
+            Card(Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))) {
+                Column(Modifier.padding(10.dp)) {
+                    Text("添加全世界任意图书馆目录", fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold)
+                    Text("OPDS / 机构网页都可在 APP 内打开，与内置目录同等待遇。",
+                        fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(value = addName, onValueChange = { addName = it },
+                        label = { Text("名称", fontSize = 10.sp) }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = addUrl, onValueChange = { addUrl = it },
+                        label = { Text("https://… 目录或图书馆地址", fontSize = 10.sp) },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = addKind == "opds",
+                                onClick = { addKind = "opds" },
+                                modifier = Modifier.size(20.dp))
+                            Text("OPDS 目录", fontSize = 10.sp)
+                            Spacer(Modifier.width(6.dp))
+                            RadioButton(selected = addKind == "web",
+                                onClick = { addKind = "web" },
+                                modifier = Modifier.size(20.dp))
+                            Text("机构网页", fontSize = 10.sp)
+                        }
+                        Button(onClick = {
+                            val u = addUrl.trim()
+                            if (!u.startsWith("http://") && !u.startsWith("https://")) {
+                                state.message = "请输入完整 http(s) 地址"
+                            } else {
+                                PublicCatalogs.addCustom(state.store, addName, u, addKind)
+                                PublicCatalogs.setEnabled(state.store,
+                                    PublicCatalogs.customs(state.store).last().id, true)
+                                addName = ""; addUrl = ""; tick++
+                                state.message = "已添加目录，可在「我添加的目录」里浏览"
+                            }
+                        }, enabled = addUrl.isNotBlank()) { Text("添加", fontSize = 10.sp) }
+                    }
+                }
+            }
+
+            PublicCatalogs.byRegion(state.store).forEach { (region, list) ->
                 Text(region, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
@@ -249,17 +302,15 @@ fun PublicLibrarySheet(state: ReaderState, scope: CoroutineScope, onDismiss: () 
                                     state.message = "${c.name}：$msg"
                                 }
                             }) { Text("自检", fontSize = 11.sp) }
-                            if (c.kind == "opds") {
-                                TextButton(enabled = on, onClick = {
-                                    openFeed = Triple(c.name, url, c.userAgent)
-                                }) { Text("浏览目录", fontSize = 11.sp) }
-                            } else {
+                            TextButton(enabled = on, onClick = {
+                                if (c.kind == "opds") openFeed = Triple(c.name, url, c.userAgent)
+                                else browseWeb = c
+                            }) { Text(if (c.kind == "opds") "APP 内浏览目录" else "APP 内打开", fontSize = 11.sp) }
+                            if (c.region == "我添加的目录") {
                                 TextButton(onClick = {
-                                    try {
-                                        ctx.startActivity(Intent(Intent.ACTION_VIEW,
-                                            android.net.Uri.parse(url)))
-                                    } catch (e: Throwable) { }
-                                }) { Text("打开官方页面", fontSize = 11.sp) }
+                                    PublicCatalogs.removeCustom(state.store, c.id); tick++
+                                }) { Text("删除", fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.error) }
                             }
                         }
                     }
@@ -281,7 +332,16 @@ fun PublicLibrarySheet(state: ReaderState, scope: CoroutineScope, onDismiss: () 
         OpdsBrowseSheet(
             ctx = ctx, state = state, client = client,
             title = target.first, url = target.second, userAgent = target.third,
+            onOpenBook = onOpenBook,
             onDismiss = { openFeed = null }
+        )
+    }
+    browseWeb?.let { c ->
+        InAppLibraryBrowserSheet(
+            catalog = c.copy(url = PublicCatalogs.urlOf(state.store, c)),
+            state = state, scope = scope,
+            onOpenBook = onOpenBook,
+            onDismiss = { browseWeb = null }
         )
     }
 }
@@ -294,6 +354,7 @@ fun OpdsBrowseSheet(
     title: String,
     url: String,
     userAgent: String = "",
+    onOpenBook: (Book) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var feed by remember { mutableStateOf<OpdsFeed?>(null) }
@@ -386,9 +447,11 @@ fun OpdsBrowseSheet(
                                                                         .importBytes(bytes, "$name.epub")
                                                                 }
                                                             }
-                                                            state.message = if (r != null)
-                                                                "《${r.book.name}》已加入书架（$msg）"
-                                                            else "入库失败：$msg"
+                                                            if (r != null) {
+                                                                state.message = "《${r.book.name}》已加入书架（$msg）"
+                                                                onOpenBook(r.book)
+                                                                onDismiss()
+                                                            } else state.message = "入库失败：$msg"
                                                         } else state.message = "下载失败：$msg"
                                                         state.refresh()
                                                         busyBook = ""
@@ -426,9 +489,14 @@ fun OpdsBrowseSheet(
 
 /**
  * 链接 / 文本 / 文件三合一导入。
- * 用户主动粘贴 URL 才下载；应用不预置任何订阅地址、不自动导入、不缓存下载内容。
+ * 用户主动粘贴 URL 或点「一键导入公开订阅」才下载；应用不打包任何书源内容、
+ * 不自动导入、不缓存下载内容。
  * 导入结果诊断直接展示在同一对话框里，不静默假装成功。
  */
+/** 使用者提供的公开书源订阅地址：只是地址，点击才联网下载，不打包任何规则内容。 */
+private const val PUBLIC_SUBSCRIPTION =
+    "https://cdn.jsdelivr.net/gh/tickmao/Novel@master/sources/legado/full.json"
+
 @Composable
 fun SourceImportDialog(
     state: ReaderState,
@@ -481,7 +549,7 @@ fun SourceImportDialog(
                         Text(
                             if (last != null)
                                 "上次：${last.source}｜格式 ${last.dialect}｜共 ${last.total} 条 / 映射 ${last.mapped} 条"
-                            else "尚无导入记录 · 应用不预置任何书源、订阅地址或书籍内容",
+                            else "尚无导入记录 · 应用不打包任何书源内容，订阅只在你点击后下载",
                             fontSize = 10.sp, lineHeight = 15.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("当前书库：${state.sources.size} 个源（启用 ${
@@ -503,6 +571,32 @@ fun SourceImportDialog(
                         fontSize = 11.sp) },
                     maxLines = 8, textStyle = MaterialTheme.typography.bodySmall
                 )
+                Spacer(Modifier.height(8.dp))
+                Card(Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("一键导入公开书源订阅", fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold)
+                        Text("点击后下载并解析 full.json（含 ruleExplore / searchRule / sourceRule 等全部字段），"
+                            + "导入后书源发现页即可分类浏览。地址可编辑，也可换成你自己的订阅。",
+                            fontSize = 9.sp, lineHeight = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(onClick = {
+                                text = PUBLIC_SUBSCRIPTION
+                                busy = true
+                                scope.launch {
+                                    state.importFrom(PUBLIC_SUBSCRIPTION, "公开订阅 full.json")
+                                    busy = false
+                                }
+                            }, enabled = !busy) { Text("一键导入", fontSize = 10.sp) }
+                            OutlinedButton(onClick = { text = PUBLIC_SUBSCRIPTION }) {
+                                Text("只填入地址", fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(onClick = {

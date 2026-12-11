@@ -134,7 +134,7 @@ def main():
     g = read("app/build.gradle.kts")
     check("System.getenv(\"YANDU_KEYSTORE\")" in g and "official.exists()" in g,
           "CI 可注入使用者正式私钥")
-    check('versionName = "4.7.0"' in g and "versionCode = 20" in g, "版本 4.7.0 / 20")
+    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
     w = read(".github/workflows/build-apk.yml")
     check("SIGNING_KEYSTORE_BASE64" in w and "YANDU_STORE_PASSWORD" in w,
           "CI secrets 接线")
@@ -146,8 +146,10 @@ def main():
 
     print("G. 空壳合规与文档口径")
     allsrc = all_kt()
-    for bad in ["tickmao/Novel", "cdn.jsdelivr.net/gh", "sources/legado/full.json"]:
-        check(bad not in allsrc, f"源码未写死订阅地址 {bad}")
+    check('"bookSourceUrl":' not in allsrc and '"ruleSearch":' not in allsrc,
+          "源码不含任何书源规则内容")
+    check("PUBLIC_SUBSCRIPTION" in allsrc and "点击才联网下载" in allsrc,
+          "订阅快捷只是使用者提供的地址，点击才下载")
     check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")),
           "无 assets 目录，APK 不携带书籍正文")
     r = read("README.md")

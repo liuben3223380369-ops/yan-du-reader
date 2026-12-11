@@ -173,12 +173,14 @@ object SourceCompat {
             if (o.has("ruleSearch") || o.has("ruleToc") || o.has("ruleContent") ||
                 o.has("searchRule") || o.has("tocRule") || o.has("contentRule")) legadoStyle++
 
-            val search = ruleObj(o, "ruleSearch", "searchRule", "search")
-            val info = ruleObj(o, "ruleBookInfo", "bookInfoRule", "info")
-            val toc = ruleObj(o, "ruleToc", "tocRule", "toc")
-            val content = ruleObj(o, "ruleContent", "contentRule", "content")
+            // 部分订阅把整套规则包在 sourceRule 对象里；缺失时回退到根对象
+            val root = o.optJSONObject("sourceRule") ?: o
+            val search = ruleObj(root, "ruleSearch", "searchRule", "search")
+            val info = ruleObj(root, "ruleBookInfo", "bookInfoRule", "info")
+            val toc = ruleObj(root, "ruleToc", "tocRule", "toc")
+            val content = ruleObj(root, "ruleContent", "contentRule", "content")
             // v4.6：发现页规则（legado ruleExplore / exploreRule）之前被整块丢弃
-            val explore = ruleObj(o, "ruleExplore", "exploreRule", "explore")
+            val explore = ruleObj(root, "ruleExplore", "exploreRule", "explore")
 
             val s = rs(search)
             val t = rs(toc)

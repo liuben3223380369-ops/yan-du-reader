@@ -26,6 +26,7 @@ import com.yuanbao.reader.source.OpdsCatalog
 import com.yuanbao.reader.source.PublicCatalog
 import com.yuanbao.reader.source.PublicCatalogs
 import com.yuanbao.reader.ui.OpdsBrowseSheet
+import com.yuanbao.reader.ui.components.InAppLibraryBrowserSheet
 import com.yuanbao.reader.ui.ComplianceBanner
 import com.yuanbao.reader.ui.Expressive
 import com.yuanbao.reader.ui.components.CoverImage
@@ -58,6 +59,7 @@ fun HomeScreen(
     var detail by remember { mutableStateOf<PublicDomainBook?>(null) }
     var showDisclaimer by remember { mutableStateOf(false) }
     var browseLib by remember { mutableStateOf<PublicCatalog?>(null) }
+    var browseWeb by remember { mutableStateOf<PublicCatalog?>(null) }
     val opdsClient = remember { OpdsCatalog() }
     val books = state.books
     val recent = books.maxByOrNull { it.lastReadAt }
@@ -163,7 +165,7 @@ fun HomeScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatCard("在架", "${books.size} 册", Modifier.weight(1f))
                     StatCard("今日", "$todayMinutes 分", Modifier.weight(1f))
-                    StatCard("全球书库", "${PublicCatalogs.defaults.size} 家", Modifier.weight(1f))
+                    StatCard("全球书库", "${PublicCatalogs.all(state.store).size} 家", Modifier.weight(1f))
                 }
             }
         }
@@ -172,18 +174,18 @@ fun HomeScreen(
         item {
             ExpressiveEnter(6, reduceMotion) {
                 Column {
-                    SectionHead("全球公开书库", "点击在 App 内浏览并下载公版书 · ${PublicCatalogs.opdsCount} 个可读目录") {
+                    SectionHead("全球公开书库", "全部在 APP 内打开 · 目录浏览 / 网页阅读 / 存成书") {
                         onNavigate(Screen.Category)
                     }
                     Spacer(Modifier.height(8.dp))
-                    PublicCatalogs.defaults.filter { it.kind == "opds" }.take(5).forEach { c ->
+                    PublicCatalogs.all(state.store).take(5).forEach { c ->
                         val src = remember(c.id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Card(
                             Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                 .pressScale(src, reduceMotion)
                                 .clickable(interactionSource = src, indication = null) {
                                     PublicCatalogs.setEnabled(state.store, c.id, true)
-                                    browseLib = c
+                                    if (c.kind == "opds") browseLib = c else browseWeb = c
                                 },
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
@@ -218,7 +220,15 @@ fun HomeScreen(
         OpdsBrowseSheet(
             ctx = ctx, state = state, client = opdsClient,
             title = c.name, url = PublicCatalogs.urlOf(state.store, c),
-            userAgent = c.userAgent, onDismiss = { browseLib = null }
+            userAgent = c.userAgent, onOpenBook = onOpenBook,
+            onDismiss = { browseLib = null }
+        )
+    }
+    browseWeb?.let { c ->
+        InAppLibraryBrowserSheet(
+            catalog = c.copy(url = PublicCatalogs.urlOf(state.store, c)),
+            state = state, scope = scope, onOpenBook = onOpenBook,
+            onDismiss = { browseWeb = null }
         )
     }
     if (showDisclaimer) {

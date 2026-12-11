@@ -3,8 +3,6 @@
 package com.yuanbao.reader.ui.feature.home
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -27,6 +25,7 @@ import com.yuanbao.reader.source.OpdsCatalog
 import com.yuanbao.reader.source.PublicCatalog
 import com.yuanbao.reader.source.PublicCatalogs
 import com.yuanbao.reader.ui.OpdsBrowseSheet
+import com.yuanbao.reader.ui.components.InAppLibraryBrowserSheet
 import com.yuanbao.reader.ui.ComplianceBanner
 import com.yuanbao.reader.ui.Expressive
 import com.yuanbao.reader.ui.components.PublicBookSheet
@@ -56,7 +55,11 @@ fun CategoryScreen(
     var tab by remember { mutableStateOf(CatTab.Books) }
     var detail by remember { mutableStateOf<PublicDomainBook?>(null) }
     var browseLib by remember { mutableStateOf<PublicCatalog?>(null) }
+    var browseWeb by remember { mutableStateOf<PublicCatalog?>(null) }
     var libFilter by remember { mutableStateOf("全部") }
+    var customTick by remember { mutableStateOf(0) }
+    var newName by remember { mutableStateOf("") }
+    var newUrl by remember { mutableStateOf("") }
     val opdsClient = remember { OpdsCatalog() }
     var lang by remember { mutableStateOf<String?>(null) }
     var genre by remember { mutableStateOf<String?>(null) }
@@ -166,29 +169,58 @@ fun CategoryScreen(
             CatTab.Institutions -> {
                 // v4.7：不再只是「打开网页」。OPDS 目录直接在 App 内浏览 → 搜索 →
                 // 下载公版 EPUB/TXT/PDF 入库；无公开 OPDS 的机构才退到系统浏览器。
-                val shown = PublicCatalogs.byRegion().map { (r, list) ->
+                @Suppress("UNUSED_VARIABLE") val tickNow = customTick
+                val shown = PublicCatalogs.byRegion(state.store).map { (r, list) ->
                     r to list.filter { c ->
                         libFilter == "全部" ||
-                            (libFilter == "App 内可读" && c.kind == "opds") ||
-                            (libFilter == "官方网页" && c.kind == "web")
+                            (libFilter == "OPDS 目录" && c.kind == "opds") ||
+                            (libFilter == "机构网页" && c.kind == "web") ||
+                            (libFilter == "我添加的" && c.region == "我添加的目录")
                     }
                 }.filter { (_, list) -> list.isNotEmpty() }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("全部", "App 内可读", "官方网页").forEach { f ->
+                    listOf("全部", "OPDS 目录", "机构网页", "我添加的").forEach { f ->
                         FilterChip(selected = libFilter == f, onClick = { libFilter = f },
                             label = { Text(f, fontSize = 10.sp) },
                             shape = RoundedCornerShape(Expressive.Shape.pill.dp))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                Card(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("添加全世界任意图书馆", fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold)
+                        Text("OPDS 或机构网页都可在 APP 内打开并存入书架。",
+                            fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedTextField(value = newName, onValueChange = { newName = it },
+                                placeholder = { Text("名称", fontSize = 10.sp) },
+                                singleLine = true, modifier = Modifier.weight(0.7f))
+                            OutlinedTextField(value = newUrl, onValueChange = { newUrl = it },
+                                placeholder = { Text("https://…", fontSize = 10.sp) },
+                                singleLine = true, modifier = Modifier.weight(1.3f))
+                        }
+                        Button(onClick = {
+                            val u = newUrl.trim()
+                            if (u.startsWith("http://") || u.startsWith("https://")) {
+                                PublicCatalogs.addCustom(state.store, newName, u,
+                                    if (u.contains("opds", true)) "opds" else "web")
+                                newName = ""; newUrl = ""; customTick++
+                                state.message = "已添加，可在「我添加的」里打开"
+                            } else state.message = "请输入完整 http(s) 地址"
+                        }, enabled = newUrl.isNotBlank()) { Text("添加并启用", fontSize = 10.sp) }
+                    }
+                }
                 androidx.compose.foundation.lazy.LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(vertical = 8.dp)) {
                     item {
-                        Text("全球公开书库 · ${PublicCatalogs.defaults.size} 家（App 内可读 ${PublicCatalogs.opdsCount} · 官方网页 ${PublicCatalogs.webCount}）",
+                        Text("全球公开书库 · ${PublicCatalogs.all(state.store).size} 家 · 全部在 APP 内打开",
                             fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Text("「免费」不等于「公版」：聚合目录里含受版权保护文献，需按站点授权筛选。"
-                            + "全部目录默认关闭、不自动联网；点击即为你主动发起的一次连接。",
+                        Text("OPDS 目录直接浏览下载入库；机构网页用 APP 内浏览器打开，"
+                            + "可把公开正文或 EPUB/PDF 直链存成书并直接进阅读器。",
                             fontSize = 10.sp, lineHeight = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -204,10 +236,8 @@ fun CategoryScreen(
                             Card(
                                 Modifier.fillMaxWidth().pressScale(src)
                                     .clickable(interactionSource = src, indication = null) {
-                                        if (c.kind == "opds") {
-                                            PublicCatalogs.setEnabled(state.store, c.id, true)
-                                            browseLib = c
-                                        } else openExternal(ctx, c.url)
+                                        PublicCatalogs.setEnabled(state.store, c.id, true)
+                                        if (c.kind == "opds") browseLib = c else browseWeb = c
                                     },
                                 shape = RoundedCornerShape(Expressive.Shape.large.dp),
                                 colors = CardDefaults.cardColors(
@@ -224,7 +254,7 @@ fun CategoryScreen(
                                             else MaterialTheme.colorScheme.tertiaryContainer,
                                             shape = RoundedCornerShape(Expressive.Shape.small.dp)
                                         ) {
-                                            Text(if (c.kind == "opds") "App 内可读" else "官方网页",
+                                            Text(if (c.kind == "opds") "OPDS 目录" else "机构网页",
                                                 fontSize = 9.sp,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                         }
@@ -238,6 +268,13 @@ fun CategoryScreen(
                                             lineHeight = 13.sp, color = MaterialTheme.colorScheme.error)
                                     Text(c.url, fontSize = 9.sp, maxLines = 1,
                                         color = MaterialTheme.colorScheme.primary)
+                                    if (c.region == "我添加的目录") {
+                                        TextButton(onClick = {
+                                            PublicCatalogs.removeCustom(state.store, c.id)
+                                            customTick++
+                                        }) { Text("删除此目录", fontSize = 9.sp,
+                                            color = MaterialTheme.colorScheme.error) }
+                                    }
                                 }
                             }
                         }
@@ -265,7 +302,15 @@ fun CategoryScreen(
         OpdsBrowseSheet(
             ctx = ctx, state = state, client = opdsClient,
             title = c.name, url = PublicCatalogs.urlOf(state.store, c),
-            userAgent = c.userAgent, onDismiss = { browseLib = null }
+            userAgent = c.userAgent, onOpenBook = onOpenBook,
+            onDismiss = { browseLib = null }
+        )
+    }
+    browseWeb?.let { c ->
+        InAppLibraryBrowserSheet(
+            catalog = c.copy(url = PublicCatalogs.urlOf(state.store, c)),
+            state = state, scope = scope, onOpenBook = onOpenBook,
+            onDismiss = { browseWeb = null }
         )
     }
 }
@@ -425,10 +470,4 @@ private fun runExplore(
     }
 }
 
-private fun openExternal(ctx: Context, url: String) {
-    try {
-        if (url.startsWith("http://") || url.startsWith("https://"))
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (e: Throwable) { }
-}
+

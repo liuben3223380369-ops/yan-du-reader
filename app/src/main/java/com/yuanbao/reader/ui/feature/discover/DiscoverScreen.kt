@@ -63,7 +63,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
-fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope) {
+fun DiscoverScreen(
+    state: ReaderState,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onOpenBook: (com.yuanbao.reader.model.Book) -> Unit = {}
+) {
     var keyword by remember { mutableStateOf("") }
     var showImport by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
@@ -254,7 +258,8 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
             SourceProbeSheet(state, scope, onDismiss = { showProbe = false })
         }
         if (showLibrary) {
-            PublicLibrarySheet(state, scope, onDismiss = { showLibrary = false })
+            PublicLibrarySheet(state, scope, onOpenBook = onOpenBook,
+                onDismiss = { showLibrary = false })
         }
         if (showSources) {
             SourceListSheet(

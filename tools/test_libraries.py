@@ -1,4 +1,4 @@
-"""v4.7.0 全球图书馆目录专项回归。
+"""v4.8.0 全球图书馆目录专项回归。
 
 用户问「为什么不链接全世界各大图书馆免费阅读公开书籍」。
 核对结论：上轮只列 13 张「打开网页」的机构卡片，没接上工程里已有的
@@ -41,7 +41,9 @@ def main():
     check(len(set(ids)) == len(ids), "目录 id 不重复")
     for k in ["val region: String", 'val kind: String = "opds"',
               "val caveat: String", "val userAgent: String",
-              "fun byRegion()", "val opdsCount: Int", "val webCount: Int"]:
+              "fun byRegion(store: Store)", "val opdsCount: Int", "val webCount: Int",
+              "fun addCustom(store: Store", "fun removeCustom(store: Store",
+              "fun customs(store: Store)", "fun all(store: Store)"]:
         check(k in o, f"PublicCatalog / PublicCatalogs: {k}")
     for region in ["国际 / 聚合", "欧洲", "北美", "亚洲 / 中文", "大洋洲"]:
         check(f'region = "{region}"' in o or f'"{region}"' in o,
@@ -78,9 +80,9 @@ def main():
     print("E. 公版书库 sheet：分组 / 滚动 / 两类动作")
     st = src("ui/feature/discover/SourceTools.kt")
     for k in ["fun PublicLibrarySheet(", "全球公版书库",
-              "PublicCatalogs.byRegion().forEach", "verticalScroll(rememberScrollState())",
+              "PublicCatalogs.byRegion(state.store).forEach", "verticalScroll(rememberScrollState())",
               "client.check(url, c.userAgent)", "c.caveat.isNotBlank()",
-              'if (c.kind == "opds")', "打开官方页面",
+              'if (c.kind == "opds")', "APP 内打开", "PUBLIC_SUBSCRIPTION",
               "Triple(c.name, url, c.userAgent)",
               "fun OpdsBrowseSheet(", "userAgent: String = """,
               "client.fetch(navStack.last().second, navStack.last().second, userAgent)",
@@ -90,11 +92,12 @@ def main():
 
     print("F. 分类页：App 内可读 / 官方网页筛选与直接浏览")
     cat = src("ui/feature/home/CategoryScreen.kt")
-    for k in ["全球公开书库 · ${PublicCatalogs.defaults.size} 家",
-              "「免费」不等于「公版」", "App 内可读", "官方网页",
-              "PublicCatalogs.byRegion()", "PublicCatalogs.setEnabled(state.store, c.id, true)",
-              "OpdsBrowseSheet(", "userAgent = c.userAgent",
-              "HathiTrust 全文需机构 OAuth", "只链接公共领域",
+    for k in ["全球公开书库 · ${PublicCatalogs.all(state.store).size} 家 · 全部在 APP 内打开",
+              "全部在 APP 内打开", "OPDS 目录", "机构网页",
+              "PublicCatalogs.byRegion(state.store)", "PublicCatalogs.setEnabled(state.store, c.id, true)",
+              "PublicCatalogs.addCustom(state.store", "添加全世界任意图书馆",
+              "OpdsBrowseSheet(", "InAppLibraryBrowserSheet(",
+              "userAgent = c.userAgent", "onOpenBook = onOpenBook",
               "c.caveat.isNotBlank()"]:
         check(k in cat, f"CategoryScreen: {k}")
     check("openExternal(ctx, ins.url)" not in cat,
@@ -102,10 +105,10 @@ def main():
 
     print("G. 首页：全球计数与 OPDS 一键直达")
     h = src("ui/feature/home/HomeScreen.kt")
-    for k in ["全球公开书库", "PublicCatalogs.defaults.size",
-              "PublicCatalogs.opdsCount", 'filter { it.kind == "opds" }',
+    for k in ["全球公开书库", "PublicCatalogs.all(state.store)",
               "PublicCatalogs.setEnabled(state.store, c.id, true)",
-              "OpdsBrowseSheet(", "userAgent = c.userAgent"]:
+              "OpdsBrowseSheet(", "InAppLibraryBrowserSheet(",
+              "onOpenBook = onOpenBook", "userAgent = c.userAgent"]:
         check(k in h, f"HomeScreen: {k}")
     check("PublicDomainBooks.institutions.take(5)" not in h,
           "首页不再只列打开网页的旧卡片")
@@ -118,12 +121,12 @@ def main():
 
     print("I. 版本、CI、文档与许可证")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.7.0"' in g and "versionCode = 20" in g, "版本 4.7.0 / 20")
+    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_libraries.py" in wf, "CI 跑全球书库专项回归")
-    check("tag_name: v4.7.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v4.8.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
-    check("## v4.7.0" in r and "为什么不链接全世界" in r,
+    check("## v4.8.0" in r and "为什么不链接全世界" in r,
           "README 直接回答用户问题并记录调研结论")
     for k in ["HathiTrust", "DOAB", "Trove", "Gallica", "青空文庫", "2027"]:
         check(k in r, f"README 记录 {k} 的真实边界")
@@ -131,7 +134,7 @@ def main():
     check("全球公开目录" in lic and "不缓存" in lic,
           "许可证白名单说明只链接目录地址、不缓存正文")
     for f in ["tools/test_sources.py", "tools/test_home.py", "tools/test_deep.py"]:
-        check("4.7.0" in read(f), f"{f} 版本断言已同步")
+        check("4.8.0" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")
