@@ -215,7 +215,8 @@ def main():
     print("F. 引擎接线")
     se = src("source/SourceEngine.kt")
     check("SourceCompat.parse" in se, "importSources 委托兼容层")
-    check("blocksFor(r.bookList" in se and "blocksFor(r.chapterList" in se, "书单/目录走 JS 兼容块")
+    check("r.bookList" in se and "r.chapterList" in se and
+          se.count("RuleEvaluator.blocksFor(") >= 2, "书单/目录走 JS 兼容块")
     check('replace("{{key}}", enc).replace("{key}", enc)' in se, "双花括号先替换（修掉旧 bug）")
     check("SourceImportDialog" in src("ui/feature/discover/SourceTools.kt"), "链接导入对话框")
     check("importFrom(" in src("ui/state/AppState.kt"), "AppState 异步导入")
@@ -233,7 +234,7 @@ def main():
     check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")), "无 assets 目录")
     check("DRM" in lj or "DRM" in compat, "文档明确不实现 DRM")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.3.0"' in g and "versionCode = 16" in g, "版本 4.3.0 / 16")
+    check('versionName = "4.4.0"' in g and "versionCode = 17" in g, "版本 4.4.0 / 17")
     r = read("README.md")
     check("## v3.2.0" in r, "README 有 v3.2.0 章节")
 

@@ -42,8 +42,8 @@ def main():
     check("heightIn(max = 420.dp)" in dlg, "内容区限高，长报告可滚完")
     check("r.summary()" in dlg, "诊断报告全文仍完整展示")
     check("ComplianceBanner(compact = true)" in dlg, "导入页警示改为一行")
-    check("粘贴 https 直链" in dlg and "应用不预置任何书源与内容" not in dlg,
-          "说明文字精简，不再重复大段警告")
+    check("三种输入：① https 订阅直链" in dlg and "应用不预置任何书源与内容" not in dlg,
+          "说明文字精简并分列三种输入，不再重复大段警告")
     compat = src("source/SourceCompat.kt")
     check("自有凭证" in compat and "java.ajax 支持全方法" in compat,
           "导入报告文案同步到 v4.x 实际能力（不再写『不注入账号凭证』）")
@@ -72,7 +72,7 @@ def main():
               "is SearchEvent.Progress", "is SearchEvent.Done", "is SearchEvent.Diag"]:
         check(k in dv, f"DiscoverScreen: {k}")
     check("出结果就先显示" in dv, "结果仍先到先显示")
-    check("「诊断」看每个源断在哪" in dv, "空态给出可操作建议（先看诊断）")
+    check("「搜索诊断」= 本次搜索逐源记录" in dv, "空态区分搜索诊断与书源体检")
 
     print("C. 一键删除失效书源（真删除，不是只禁用）")
     ap = src("ui/state/AppState.kt")
@@ -119,13 +119,13 @@ def main():
 
     print("F. 版本与口径")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.3.0"' in g and "versionCode = 16" in g, "版本 4.3.0 / 16")
-    check("## v4.3.0" in red, "README 有 v4.2.0 章节")
+    check('versionName = "4.4.0"' in g and "versionCode = 17" in g, "版本 4.4.0 / 17")
+    check("## v4.4.0" in red, "README 有 v4.4.0 章节")
     w = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_ux.py" in w, "CI 跑真机 UX 回归")
     check("python3 tools/test_dynamic.py" in w, "CI 跑动态化回归")
     for f in ["tools/test_sources.py", "tools/test_compat.py", "tools/test_full.py"]:
-        check("4.3.0" in read(f), f"{f} 版本断言已同步")
+        check("4.4.0" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

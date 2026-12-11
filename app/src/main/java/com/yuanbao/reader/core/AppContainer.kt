@@ -18,7 +18,10 @@ class AppContainer(ctx: Context) {
     val appContext: Context = ctx.applicationContext
     val store = Store(appContext)
     val vault = CredentialVault(appContext)
-    val engine = SourceEngine(store).also { it.vault = vault }
+    val engine = SourceEngine(store).also {
+        it.vault = vault
+        it.appContext = appContext   // 隐藏 WebView 渲染通道
+    }
     val cache = CacheManager(appContext)
     val dispatchers = AppDispatchers()
 

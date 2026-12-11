@@ -50,7 +50,8 @@ data class SearchConfig(
     val sourceTimeoutMs: Long = 20_000L, // Legado 30s / hehecat 15s HTTP + 60s deadline
     val windowSize: Int = 24,           // 一次只调度一个窗口，不再全量铺 278 个源
     val offset: Int = 0,
-    val exact: Boolean = false          // 精确搜索：书名/作者归一化等值（Legado 精准搜索）
+    val exact: Boolean = false,          // 精确搜索：书名/作者归一化等值（Legado 精准搜索）
+    val allowWebView: Boolean = true    // 隐藏浏览器渲染通道（webView:true 或 JS 空壳自动回退）
 )
 
 data class DiagRow(
@@ -75,6 +76,10 @@ class SourceEngine(
 ) {
     /** 使用者自有凭证，由 AppContainer 注入；为空时不注入任何 Cookie。 */
     var vault: CredentialVault? = null
+
+    /** 隐藏 WebView 需要应用 Context；由 AppContainer 注入，未注入时自动降级为纯 HTTP。 */
+    var appContext: android.content.Context? = null
+        set(value) { field = value; HiddenWebView.appContext = value?.applicationContext }
 
     private val stats = java.util.concurrent.ConcurrentHashMap<String, SourceStat>()
     /** 同 关键词+源 10 分钟结果缓存（hehecat search_cache 语义）。 */
@@ -255,46 +260,83 @@ class SourceEngine(
 
                                 val req = AnalyzeUrl.build(s.searchUrl, keyword, 1, s.baseUrl, headers(s))
                                 if (req.url.isBlank() || !req.url.startsWith("http")) {
-                                    state = "URL"; detail = "URL 构造失败：${req.url.take(60)}"
+                                    state = "URL"
+                                    detail = "构造结果 [${req.url.take(80)}]｜模板 ${s.searchUrl.take(70)}｜base ${s.baseUrl.take(60)}"
                                     return@withTimeout
                                 }
-                                val (html, finalUrl) = fetchRequest(req, s)
+                                // 真网络错误保持 HTTP 分类，不与规则错误混在一起
+                                val fetched = fetchRequest(req, s)
+                                var html = fetched.first
+                                val finalUrl = fetched.second
+
+                                // ——— 隐藏浏览器渲染通道 ———
+                                // 触发：书源声明 ,{"webView":true}，或 HTTP 结果疑似 JS 渲染前空壳。
+                                // 取回渲染后的 outerHTML 再交给同一套规则引擎，不针对任何站点。
+                                var usedRender = false
+                                val needRender = config.allowWebView && HiddenWebView.available() &&
+                                    (req.webView || HiddenWebView.looksLikeShell(html))
+                                if (needRender) {
+                                    val rendered = HiddenWebView.render(req.url, headers(s)["User-Agent"])
+                                    if (rendered.length > html.length) {
+                                        html = rendered
+                                        usedRender = true
+                                    }
+                                }
+                                if (usedRender) detail = "隐藏浏览器渲染后 DOM ${html.length} 字符"
+
                                 val r = s.search
                                 val vars = mapOf(
                                     "key" to keyword, "page" to "1",
-                                    "baseUrl" to s.baseUrl, "src" to html
+                                    "baseUrl" to s.baseUrl, "src" to html, "result" to html
                                 )
-                                val blocks = RuleEvaluator.blocksFor(r.bookList, html, finalUrl, vars.toMutableMap())
-                                if (blocks.isEmpty() || (blocks.size == 1 && blocks[0] == html)) {
-                                    state = "RULE"
-                                    detail = "bookList 规则未命中（响应 ${html.length} 字符）"
-                                }
-                                var books = blocks.mapNotNull { block ->
-                                    val c = ctxOf(block, finalUrl, s, vars)
-                                    val name = RuleEvaluator.eval(r.name, c).trim()
-                                    if (name.isBlank()) return@mapNotNull null
-                                    val rawUrl = RuleEvaluator.eval(r.bookUrl, c).trim()
-                                    // legado getSearchItem：bookUrl 为空回退当前响应 URL
-                                    val bookUrl = if (rawUrl.isBlank()) finalUrl
-                                    else RuleEvaluator.resolve(rawUrl, finalUrl)
-                                    Book(
-                                        name = name,
-                                        author = RuleEvaluator.eval(r.author, c).trim(),
-                                        cover = RuleEvaluator.resolve(RuleEvaluator.eval(r.coverUrl, c).trim(), finalUrl),
-                                        intro = RuleEvaluator.eval(r.intro, c).trim(),
-                                        sourceId = s.id,
-                                        sourceUrl = bookUrl,
-                                        origin = "net",
-                                        group = s.group
+                                // 规则求值单独兜底：正则 / 选择器语法异常是本地 bug，
+                                // v4.3 会被外层误标成「请求失败」，这里归到 RULE_ERR。
+                                var books = try {
+                                    val blocks = RuleEvaluator.blocksFor(
+                                        r.bookList, html, finalUrl, vars.toMutableMap()
                                     )
+                                    if (blocks.isEmpty() || (blocks.size == 1 && blocks[0] == html)) {
+                                        if (state == "OK") {
+                                            state = "RULE"
+                                            detail = "bookList 规则未命中（响应 ${html.length} 字符）"
+                                        }
+                                    }
+                                    blocks.mapNotNull { block ->
+                                        val c = ctxOf(block, finalUrl, s, vars)
+                                        val name = RuleEvaluator.eval(r.name, c).trim()
+                                        if (name.isBlank()) return@mapNotNull null
+                                        val rawUrl = RuleEvaluator.eval(r.bookUrl, c).trim()
+                                        // legado getSearchItem：bookUrl 为空回退当前响应 URL
+                                        val bookUrl = if (rawUrl.isBlank()) finalUrl
+                                        else RuleEvaluator.resolve(rawUrl, finalUrl)
+                                        Book(
+                                            name = name,
+                                            author = RuleEvaluator.eval(r.author, c).trim(),
+                                            cover = RuleEvaluator.resolve(
+                                                RuleEvaluator.eval(r.coverUrl, c).trim(), finalUrl),
+                                            intro = RuleEvaluator.eval(r.intro, c).trim(),
+                                            sourceId = s.id,
+                                            sourceUrl = bookUrl,
+                                            origin = "net",
+                                            group = s.group
+                                        )
+                                    }
+                                } catch (re: Exception) {
+                                    if (re is kotlinx.coroutines.CancellationException) throw re
+                                    state = "RULE_ERR"
+                                    detail = "规则求值异常：${re.message?.take(100)
+                                        ?: re.javaClass.simpleName}"
+                                    emptyList()
                                 }
+                                if (state == "RULE_ERR") return@withTimeout
+
                                 // 无 {{key}} 占位符 → legado 语义：在当前页按书名/作者本地筛选
                                 if (!req.hasKey) {
                                     val q = normalize(keyword)
                                     books = books.filter { b ->
                                         normalize(b.name).contains(q) || normalize(b.author).contains(q)
                                     }
-                                    detail = "本地筛选（搜索地址无关键词占位符）"
+                                    if (detail.isBlank()) detail = "本地筛选（搜索地址无关键词占位符）"
                                 }
                                 // 精确搜索：归一化等值
                                 if (config.exact) {
@@ -315,23 +357,28 @@ class SourceEngine(
                                         detail = if (detail.isBlank()) "解析出书但被筛选/去重，0 条可用" else detail
                                     }
                                 } else {
-                                    if (state == "OK") detail = "命中 $count 本"
+                                    if (detail.isBlank()) detail = "命中 $count 本"
                                     resultCache[cacheKey] = System.currentTimeMillis() to books
                                     hits.addAndGet(books.size)
                                     send(SearchEvent.Result(s.id, s.name, books,
                                         System.currentTimeMillis() - t0))
                                 }
-                                if (state == "CACHE" || state == "SKIPPED") {
-                                    // 已在上面处理
-                                }
                             }
                         } catch (e: Exception) {
                             if (e is kotlinx.coroutines.CancellationException) throw e
-                            state = if (e is kotlinx.coroutines.TimeoutCancellationException) "TIMEOUT" else "HTTP"
+                            val ruleLike = e.message?.let { m ->
+                                m.contains("regexp", true) || m.contains("Syntax error", true) ||
+                                    m.contains("Pattern", true)
+                            } == true
+                            state = when {
+                                e is kotlinx.coroutines.TimeoutCancellationException -> "TIMEOUT"
+                                ruleLike -> "RULE_ERR"
+                                else -> "HTTP"
+                            }
                             detail = when (e) {
                                 is kotlinx.coroutines.TimeoutCancellationException ->
                                     "单源超过 ${config.sourceTimeoutMs / 1000}s"
-                                else -> e.message?.take(70) ?: "请求失败"
+                                else -> e.message?.take(110) ?: "请求失败"
                             }
                         } finally {
                             val cost = System.currentTimeMillis() - t0

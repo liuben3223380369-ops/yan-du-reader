@@ -130,6 +130,9 @@ def main():
     check("data class SearchConfig(" in se and "concurrency: Int = 24" in se,
           "默认 24 并发（Legado 32 / hehecat 24）")
     check("sourceTimeoutMs: Long = 20_000L" in se, "默认 20s 单源（人家量产 40~48s）")
+    for k in ["HiddenWebView.render(", "allowWebView", "RULE_ERR", "safeRegex",
+              "构造结果 [", "隐藏浏览器渲染后 DOM"]:
+        check(k in se or k in src("source/RuleEvaluator.kt"), f"v4.4 搜索修复: {k}")
     check("windowSize: Int = 24" in se, "默认每批 24 个源，不再一次铺 278 个")
     check("val hasMore = remaining > 0" in se and "nextOffset = from + window.size" in se
           if "nextOffset = from + window.size" in se else "val hasMore = remaining > 0" in se and "from + window.size" in se,
@@ -150,16 +153,16 @@ def main():
 
     print("E. 版本、文档与 CI 接线")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.3.0"' in g and "versionCode = 16" in g, "版本 4.3.0 / 16")
+    check('versionName = "4.4.0"' in g and "versionCode = 17" in g, "版本 4.4.0 / 17")
     w = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_search.py" in w, "CI 跑搜索专项回归")
-    check("tag_name: v4.3.0-" in w, "CI 发布 tag 已升级")
+    check("tag_name: v4.4.0-" in w, "CI 发布 tag 已升级")
     r = read("README.md")
-    check("## v4.3.0" in r, "README 有研究结论章节")
+    check("## v4.4.0" in r, "README 有 v4.4.0 章节")
     check("Legado" in r and "hehecat" in r and "32 并发" in r, "README 记录公开实现对照")
     for f in ["tools/test_sources.py", "tools/test_compat.py", "tools/test_full.py",
               "tools/test_ux.py", "tools/test_dynamic.py"]:
-        check("4.3.0" in read(f), f"{f} 版本断言已同步")
+        check("4.4.0" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

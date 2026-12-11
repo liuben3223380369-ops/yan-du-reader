@@ -18,7 +18,7 @@ import com.yuanbao.reader.source.SearchConfig
 private val STATE_COLOR = mapOf(
     "OK" to "命中", "CACHE" to "缓存", "EMPTY" to "筛选后为空", "RULE" to "规则未命中",
     "HTTP" to "请求失败", "TIMEOUT" to "超时", "URL" to "URL 构造失败",
-    "SKIPPED" to "降权跳过"
+    "SKIPPED" to "降权跳过", "RULE_ERR" to "规则错误（非网络）"
 )
 
 private fun stateLabel(s: String) = STATE_COLOR[s] ?: s
@@ -32,10 +32,17 @@ fun SearchDiagSheet(rows: List<DiagRow>, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().fillMaxHeight(0.88f)
                 .navigationBarsPadding().padding(horizontal = 18.dp)
         ) {
-            Text("逐源诊断", style = MaterialTheme.typography.titleLarge,
+            Text("搜索诊断", style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold)
+            Text("本次搜索的逐源记录（含隐藏浏览器渲染、规则求值结果）",
+                fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             ComplianceBanner(compact = true)
+            Spacer(Modifier.height(6.dp))
+            Text("区分：「书源体检」是单独对全部源跑连通 → 搜索 → 目录 → 正文四级探测；" +
+                "「搜索诊断」只记录刚才这一次搜索里每个源发生什么。",
+                fontSize = 10.sp, lineHeight = 15.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             if (rows.isEmpty()) {
                 Text("先搜一次，这里会列出每个源：命中 / 规则未命中 / 请求失败 / 超时 / 被筛选。",
@@ -88,7 +95,8 @@ fun SearchDiagSheet(rows: List<DiagRow>, onDismiss: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text("提示：「规则未命中」多为站点改版或规则方言不兼容；「请求失败」多为需要登录态 / Cookie；「超时」可调大单源超时。",
+            Text("提示：「规则错误」是本地正则/选择器语法异常，不是网络问题；「规则未命中」多为站点改版或规则方言不兼容；" +
+                "「请求失败」多为需要登录态 / Cookie 或 JS 渲染页（可开隐藏浏览器）；「超时」可调大单源超时。",
                 fontSize = 10.sp, lineHeight = 15.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
@@ -107,6 +115,7 @@ fun SearchSettingsSheet(config: SearchConfig, onChange: (SearchConfig) -> Unit, 
     var secs by remember { mutableStateOf((config.sourceTimeoutMs / 1000).toString()) }
     var win by remember { mutableStateOf(config.windowSize.toString()) }
     var exact by remember { mutableStateOf(config.exact) }
+    var webView by remember { mutableStateOf(config.allowWebView) }
 
     fun commit() {
         val c = conc.toIntOrNull()?.coerceIn(1, 128) ?: config.concurrency
@@ -114,7 +123,7 @@ fun SearchSettingsSheet(config: SearchConfig, onChange: (SearchConfig) -> Unit, 
         val w = win.toIntOrNull()?.coerceIn(1, 200) ?: config.windowSize
         onChange(SearchConfig(
             concurrency = c, sourceTimeoutMs = t * 1000L,
-            windowSize = w, offset = 0, exact = exact
+            windowSize = w, offset = 0, exact = exact, allowWebView = webView
         ))
     }
 
@@ -161,6 +170,17 @@ fun SearchSettingsSheet(config: SearchConfig, onChange: (SearchConfig) -> Unit, 
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = exact, onCheckedChange = { exact = it })
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("隐藏浏览器渲染", fontSize = 12.sp)
+                    Text("JS 动态页 / 空壳页自动用 WebView 取渲染后 DOM 再解析；" +
+                        "不注入账号、不处理验证码、不绕过登录",
+                        fontSize = 10.sp, lineHeight = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = webView, onCheckedChange = { webView = it })
             }
             Spacer(Modifier.height(14.dp))
             Button(onClick = { commit(); onDismiss() }, Modifier.fillMaxWidth()) {

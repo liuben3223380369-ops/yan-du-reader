@@ -114,7 +114,7 @@ fun SourceListSheet(
                         containerColor = MaterialTheme.colorScheme.error
                     )
                 ) { Text("一键删除失效", fontSize = 11.sp) }
-                TextButton(onClick = { onProbe(); }) { Text("体检", fontSize = 11.sp) }
+                TextButton(onClick = { onProbe(); }) { Text("书源体检", fontSize = 11.sp) }
                 TextButton(onClick = {
                     state.setAllSourcesEnabled(enabledCount < all.size)
                 }) { Text(if (enabledCount < all.size) "全部启用" else "全部禁用", fontSize = 11.sp) }

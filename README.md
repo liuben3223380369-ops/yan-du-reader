@@ -10,7 +10,45 @@
 
 全新独立的 Android 阅读器工程，Kotlin + Jetpack Compose，从零实现，不复制任何 GPL / AGPL 项目源码。
 
-**当前版本 v4.3.0 / versionCode 16**：P0 主干 + P1–P5 主体能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + 全量技术能力不折扣 + 红色合规免责 + 真机 UX 修复 + 动态化健壮性重构 + **搜索链路按公开实现重写（AnalyzeUrl / 窗口调度 / 逐源诊断）**，CI 同时产出 debug 与 release 双包（提供 secrets 时自动使用使用者正式私钥）。
+**当前版本 v4.4.0 / versionCode 17**：P0 主干 + P1–P5 主体能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + 全量技术能力不折扣 + 红色合规免责 + 真机 UX 修复 + 动态化健壮性重构 + 搜索链路按公开实现重写 + **隐藏浏览器渲染通道 / 规则异常归类 / 诊断消歧**，CI 同时产出 debug 与 release 双包（提供 secrets 时自动使用使用者正式私钥）。
+
+## v4.4.0 · 是不是缺隐藏浏览器？先把诊断里的假「请求失败」拆开
+
+用户拿「万千书屋」搜索「同时」能出 4 条结果的截图对照，问：**「同一个书源导入我用其他阅读器可以搜索书籍但是本项目不行，是否是项目没有内置隐藏浏览器嫁接搜索结果」**，并指出「书源导入区没有标识，诊断和体检容易有歧义」。
+
+### 先正面回答：只解释一部分，不是全部
+
+诊断截图里写得很清楚：
+
+- 「全免小说」→ `Syntax error in regexp pattern near index 12` + `\[\{\(\[\^\]\+\)\]\}`。**这是本地 Kotlin `Regex` 抛的 `PatternSyntaxException`**，被 v4.3 的外层 catch 误归类到「请求失败 22」。它跟网络、跟浏览器都没有关系。
+- 「速读谷子 / 玩文学网」→「URL 构造失败：」后面是空的，连构造结果和模板都没打印，无法定位。
+- 22 个「请求失败」里至少这两类 + 若干规则异常是本地 bug；剩下的才可能是真网络/登录态/渲染问题。
+
+**但用户方向本身是对的。** 对照公开实现：Legado `AnalyzeUrl` 的 `UrlOption.webView=true` 会走 `BackstageWebView` 隐藏渲染后取 DOM；hehecat/reader 的 `solve_cf_challenge` 用浏览器求解反爬页。纯 OkHttp 只能拿到服务器原始 HTML，站点若靠 JS 把列表挂到 DOM 上，拿到的就是空壳 —— 这类源确实会「别的阅读器能搜到、本项目不行」。所以这一版**把渲染通道补齐，同时把上面两个本地 bug 一起修掉**。
+
+### 这一版做了什么
+
+**① 隐藏浏览器渲染通道（`HiddenWebView.kt`，中性通用组件）**
+- 主线程创建 `WebView`，启用 JS / DOMStorage、禁图片；`onPageFinished` 后延时取 `document.documentElement.outerHTML`；`suspendCancellableCoroutine` + 15s 兜底 + 取消时销毁。
+- 触发条件完全声明式、不针对任何站点：书源 URL 后缀 `,{"webView":true}`（Legado 原生语义），**或** HTTP 结果疑似 JS 渲染前空壳（长度过短 / 几乎无链接 / 通用「请启用 JavaScript」「checking your browser」提示）自动回退一次。
+- 取回的渲染后 HTML 交给**同一套规则引擎**解析，结果照样流式追加。搜索设置里可一键关掉。
+- 边界与 APP 红色声明一致：只渲染使用者主动导入的地址；不注入账号 / Cookie（除书源显式声明的 User-Agent）、不自动填表、不识别验证码、不绕过登录、不执行站点专用破解逻辑、不持久化页面内容。
+
+**② 规则异常不再被误标成网络失败**
+- 新增 `safeRegex()`：所有动态正则（书源 `##` 净化、`@regex:`、`replaceRegex`、闭合标签匹配）构造失败一律降级为「跳过该步、保留原文」，不抛到外层。
+- 单源搜索把「规则求值」单独 try/catch → `RULE_ERR`；外层 catch 再按 `regexp / Syntax error / Pattern` 特征二次归类。诊断面板标「**规则错误（非网络）**」。
+- URL 构造失败现在打印「构造结果｜模板｜base」，截图里那种空白不再出现。
+
+**③ 诊断 / 体检消歧 + 导入区标识**
+- 「诊断」→ **搜索诊断**：只记录刚才这一次搜索里每个源发生什么（含是否用了渲染通道）。
+- 「体检」→ **书源体检**：单独对全部源跑连通 → 搜索 → 目录 → 正文四级探测。两个面板互相写明差别。
+- 导入弹窗加「**来源标识**」卡片：上次导入来源 / 格式 / 条数、当前书库总数与启用数；输入框加 label；三种输入（https 直链 / legado 链接 / JSON 或本地文件）分列说明。
+
+### 验证
+
+`tools/test_browser.py` 覆盖 WebView 生命周期与边界、声明式触发与空壳回退、规则异常归类、URL 诊断、命名消歧、导入标识；原有 10 套回归继续 PASS。CI 编译 debug / release / androidTest 三产物。
+
+**不粉饰的边界**：隐藏浏览器只解决「JS 渲染后才有列表」这一类；**登录态 / Cookie、验证码、站点改版后的规则失效、DRM、反爬求解**仍不在本工程。书源 `ruleSearch`/`ruleBookInfo` 里大量 `@js:` + `java.*` 与 AES 正文解密，我们的 Rhino 沙箱与 `LegadoJava` 桥是通用实现，不保证与 Legado 的 QuickJS 100% 行为一致；诊断标 `RULE` / `RULE_ERR` 的源需你自己更新规则或换源。Legado 的 `BackstageWebView` 还带 CookieJar / 登录 UI / 并发率滑窗，hehecat 还带 DoH 钉扎，这些仍未实现。
 
 ## v4.3.0 · 仔仔细细拉取公开项目后重写搜索链路
 

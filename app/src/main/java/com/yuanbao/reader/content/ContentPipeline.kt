@@ -31,7 +31,8 @@ object ContentPipeline {
             }
             if (!applies || r.pattern.isBlank()) continue
             text = try {
-                text.replace(Regex(r.pattern, setOf(RegexOption.DOT_MATCHES_ALL)), r.replacement)
+                RuleEvaluator.safeRegex(r.pattern, RegexOption.DOT_MATCHES_ALL)
+                    ?.let { text.replace(it, r.replacement) } ?: text
             } catch (e: Exception) { text }
         }
         // 常见广告段与空白噪声

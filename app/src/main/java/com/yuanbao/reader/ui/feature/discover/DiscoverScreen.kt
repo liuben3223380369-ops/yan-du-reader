@@ -147,7 +147,7 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
             title = { Text("一键删除失效书源") },
             text = {
                 Text("将永久删除 $deadCount 个健康度为 0 的书源。" +
-                    "若还没跑过体检，请先用「体检」写回健康度。\n" +
+                    "若还没跑过体检，请先用「书源体检」写回健康度。\n" +
                     "书架里的书与阅读进度不受影响。")
             },
             confirmButton = {
@@ -190,13 +190,13 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
                 Text("书源 ${state.sources.size} 个 ›", fontSize = 12.sp)
             }
             TextButton(onClick = { showImport = true }) { Text("导入", fontSize = 12.sp) }
-            TextButton(onClick = { showDiag = true }) { Text("诊断", fontSize = 12.sp) }
-            TextButton(onClick = { showSettings = true }) { Text("设置", fontSize = 12.sp) }
+            TextButton(onClick = { showDiag = true }) { Text("搜索诊断", fontSize = 12.sp) }
+            TextButton(onClick = { showSettings = true }) { Text("搜索设置", fontSize = 12.sp) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { showProbe = true }) { Text("体检", fontSize = 12.sp) }
+            TextButton(onClick = { showProbe = true }) { Text("书源体检", fontSize = 12.sp) }
             TextButton(onClick = { if (deadCount > 0) confirmClean = true
-                else state.message = "没有失效源，可先跑一次体检" }) {
+                else state.message = "没有失效源，可先跑一次「书源体检」" }) {
                 Text("清理失效${
                     if (deadCount > 0) "($deadCount)" else ""
                 }", fontSize = 12.sp,
@@ -237,9 +237,10 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
             if (diagRows.isNotEmpty() && state.hits.isEmpty() && !searching) {
                 val byState = diagRows.groupBy { it.state }.mapValues { it.value.size }
                 Text(
-                    "逐源：规则未命中 ${byState["RULE"] ?: 0} · 请求失败 ${byState["HTTP"] ?: 0} · " +
-                        "超时 ${byState["TIMEOUT"] ?: 0} · URL 失败 ${byState["URL"] ?: 0} · " +
-                        "筛选后为空 ${byState["EMPTY"] ?: 0}，点「诊断」看每一条",
+                    "逐源：规则未命中 ${byState["RULE"] ?: 0} · 规则错误 ${byState["RULE_ERR"] ?: 0} · " +
+                        "请求失败 ${byState["HTTP"] ?: 0} · 超时 ${byState["TIMEOUT"] ?: 0} · " +
+                        "URL 失败 ${byState["URL"] ?: 0} · 筛选后为空 ${byState["EMPTY"] ?: 0}，" +
+                        "点「搜索诊断」看每一条",
                     fontSize = 10.sp, lineHeight = 15.sp,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -264,7 +265,7 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
                         Spacer(Modifier.height(6.dp))
                         if (state.sources.isNotEmpty()) {
                             Text(
-                                "点「诊断」看每个源断在哪一步（规则 / 请求 / 超时 / 筛选）；" +
+                                "「搜索诊断」= 本次搜索逐源记录；「书源体检」= 单独跑连通/目录/正文四级检测。" +
                                     "点「书源 N 个 ›」可禁用不用的源或删除失效源；" +
                                     "需要账号的源在「我的 → 自有凭证」里手动录入。",
                                 fontSize = 11.sp, lineHeight = 17.sp,

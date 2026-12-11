@@ -218,15 +218,23 @@ object RuleEvaluator {
         return out
     }
 
+    /**
+     * 动态正则统一兜底（v4.4）。书源里的 `##` 净化、`@regex:` 规则常含 JS/Java 方言
+     * （如 `\[\{\(\[\^\]\+\)\]\}`），Kotlin Regex 会直接抛 PatternSyntaxException。
+     * 之前这个异常冒到搜索外层被误标成「请求失败」；现在降级为「跳过该步，保留原文」。
+     */
+    fun safeRegex(pattern: String, vararg opts: RegexOption): Regex? = try {
+        Regex(pattern, opts.toSet())
+    } catch (e: Throwable) { null }
+
     /** legado 净化规则：`##正则` 删除匹配；`##正则##替换` 用 $1 引用分组。 */
     fun applyClean(raw: String, parts: List<String>): String {
         if (raw.isBlank() || parts.isEmpty()) return raw
-        return try {
-            val pattern = parts[0]
-            val replacement = if (parts.size > 1) parts[1] else ""
-            Regex(pattern, setOf(RegexOption.DOT_MATCHES_ALL))
-                .replace(raw.take(400_000), replacement)
-        } catch (e: Exception) { raw }
+        val pattern = parts[0]
+        val replacement = if (parts.size > 1) parts[1] else ""
+        val re = safeRegex(pattern, RegexOption.DOT_MATCHES_ALL) ?: return raw
+        return try { re.replace(raw.take(400_000), replacement) }
+        catch (e: Throwable) { raw }
     }
 
     private fun evalStep(step: String, ctx: EvalContext): String {
@@ -415,8 +423,9 @@ object RuleEvaluator {
             val end = if (name.lowercase() in VOID || attrs.trimEnd().endsWith("/")) {
                 m.range.last + 1
             } else {
-                Regex("</$name\\s*>", RegexOption.IGNORE_CASE)
-                    .find(html, m.range.last + 1)?.range?.last?.plus(1) ?: (m.range.last + 1)
+                (safeRegex("</$name\\s*>", RegexOption.IGNORE_CASE)
+                    ?.find(html, m.range.last + 1)?.range?.last?.plus(1)
+                    ?: (m.range.last + 1))
             }
             if (end > start && end <= html.length) out.add(html.substring(start, end))
         }
@@ -543,7 +552,7 @@ object RuleEvaluator {
     fun regex(pattern: String, raw: String): String {
         return try {
             if (pattern.contains("##")) return applyClean(raw, pattern.split("##").drop(1))
-            val re = Regex(pattern, setOf(RegexOption.DOT_MATCHES_ALL))
+            val re = safeRegex(pattern, RegexOption.DOT_MATCHES_ALL) ?: return ""
             val ms = re.findAll(raw.take(400_000)).toList()
             if (ms.isEmpty()) return ""
             ms.joinToString("\n") { m -> if (m.groupValues.size > 1) m.groupValues[1] else m.groupValues[0] }

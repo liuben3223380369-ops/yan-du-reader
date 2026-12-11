@@ -115,6 +115,8 @@ jobs:
           python3 tools/test_dynamic.py
           echo "== v4.3.0 搜索链路专项回归（公开实现对照/URL/规则/窗口/诊断）=="
           python3 tools/test_search.py
+          echo "== v4.4.0 隐藏浏览器/规则异常归类/命名消歧回归 =="
+          python3 tools/test_browser.py
           echo "== 签名校验 =="
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null || \
@@ -124,16 +126,17 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.3.0-${{ github.run_number }}
-          name: 砚读 v4.3.0 · 搜索链路按公开实现重写 (build ${{ github.run_number }})
+          tag_name: v4.4.0-${{ github.run_number }}
+          name: 砚读 v4.4.0 · 隐藏浏览器渲染与诊断消歧 (build ${{ github.run_number }})
           body: |
-            用户发来真机截图：278 个源、45 秒上限、命中 0 本，要求「仔仔细细拉取研究公开项目里人家是怎么做的」。这一版真去拉了源码再改，不是继续猜。
-            拉取：LegadoTeam/legado、hehecat/reader（Rust 后端，精读 service/search/engine.rs 773 行 / extract.rs 690 行 / api/search.rs 1136 行）、lnreader/lnreader、XIU2/Yuedu；联网核对 Legado DeepWiki Book Search、SearchModel、AnalyzeUrl/AnalyzeRule 规则语法等 15 篇资料。
-            研究结论：Legado 并发默认 32（flatMapMerge）、单源 30s、按书源分组 SearchScope、按 bookUrl 去重；hehecat 并发 24（clamp 1..128）、单源 HTTP 15s + 端到端 60s deadline（源码注释明确写「45s 会把量产 40~48s 的源整体截断，命中 111→99」）、按成功率/延迟排序 + 窗口分批 + SSE 流式、10 分钟结果缓存、600s 失效源跳过、每次搜索记录 outcome 写回统计。
-            我们 0 命中的三个确凿根因：① RuleEvaluator.resolve 用 base.substringBeforeLast("/") 拼无前导斜杠相对地址，https://host 被截成 https:/，实际请求 https://api/search?...；② blocksFor 没实现 || 回退，海马类书源必然 0 条；③ 12 并发 / 8s 单源 / 45s 全量铺 278 个源，与开源实现完全相反。
-            改动：新增 AnalyzeUrl（URI.join 语义、,{...} 后缀 method/body/headers/charset/retry/js/bodyJs、{{js}} 展开、<a,b> 页码、@js: 前缀）；blocksFor 支持 || 回退与 && 拼接；resolve 统一委托；新增 SearchConfig（24 并发 / 20s 单源 / 每批 24 源 / 精确模式）、窗口化调度 + 成功率延迟排序 + 继续下一批、10 分钟结果缓存、连败降权、统计写回 health；无 {{key}} 占位符按书名作者本地筛选、归一化去重、bookUrl 空回退响应 URL、coverUrl 绝对化；新增逐源诊断（OK/CACHE/EMPTY/RULE/HTTP/TIMEOUT/URL/SKIPPED）与搜索设置面板，界面可直接看到每个源断在哪一步。
-            保留：v4.2 纯追加流式、v4.1 书源列表/一键删失效/分级红字、v4.0 全量能力与 7 条免责。应用不预置任何书源、订阅地址、书籍正文、账号凭证或模型权重，一切只能用于你有权使用的内容。
-            新增 tools/test_search.py；原有 9 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
+            用户拿「万千书屋」同关键词能出结果的截图对照，问「同一个书源别的阅读器能搜到、本项目不行，是不是没有内置隐藏浏览器嫁接搜索结果」，并指出导入区没有标识、诊断/体检容易混淆。
+            先正面回答：缺渲染通道只解释一部分源，解释不了截图里的失败。诊断里「全免小说」是 `Syntax error in regexp pattern near index 12` —— 本地正则异常被 v4.3 误归类成「请求失败 22」；「速读谷子 / 玩文学网」是「URL 构造失败：」后面空白，连 URL 都没打印。这两类都是本地 bug，跟浏览器无关。但用户方向本身是对的：Legado `AnalyzeUrl` 的 `webView:true` → `BackstageWebView`、hehecat 的 `solve_cf_challenge` 都是渲染后取 DOM 的通道，JS 动态页纯 OkHttp 拿到的就是空壳。
+            · 【新增隐藏浏览器】`HiddenWebView.kt`：主线程创建 WebView、启用 JS/DOMStorage、禁图片、onPageFinished 后延时取 `document.documentElement.outerHTML`，suspendCancellableCoroutine + 15s 兜底 + 取完销毁；不注入账号/Cookie、不自动填表、不识别验证码、不绕过登录、不持久化页面。触发条件中性：`url,{...,"webView":true}` 声明，或 HTTP 结果疑似 JS 空壳（通用特征：过短 / 无链接 / 启用 JS 提示 / challenge 提示）自动回退一次。搜索设置里可开关。
+            · 【规则异常不再误标】动态正则统一走 `safeRegex()` 降级为「跳过该步保留原文」；净化规则与闭合标签正则同样兜底；单源搜索把「规则求值」单独 try/catch 成 `RULE_ERR`，外层 catch 再按异常特征二次归类。诊断里明确标「规则错误（非网络）」。
+            · 【URL 诊断可定位】构造失败现在打印「结果｜模板｜base」，不再是一行空白。
+            · 【消歧与标识】「诊断」→ 搜索诊断（本次搜索逐源记录），「体检」→ 书源体检（连通/目录/正文四级探测），两个面板互相写明差别；导入弹窗加「来源标识」卡片（上次来源/格式/条数、当前书库与启用数）、输入框加 label、三种输入分列说明。
+            保留 v4.3 的 AnalyzeUrl/窗口调度/流式追加、v4.2 动态化健壮性、v4.1 滚动与一键删失效、v4.0 全量能力与 7 条免责。应用不预置任何书源、订阅地址、书籍正文、账号凭证或模型权重，一切只能用于你有权访问的内容。
+            新增 tools/test_browser.py；原有 10 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
 
           files: |
             app/build/outputs/apk/debug/*.apk

@@ -26,7 +26,8 @@ data class UrlRequest(
     val retry: Int = 0,
     val bodyJs: String? = null,
     val hasKey: Boolean = true,
-    val finalUrl: String = ""
+    val finalUrl: String = "",
+    val webView: Boolean = false
 )
 
 object AnalyzeUrl {
@@ -163,6 +164,8 @@ object AnalyzeUrl {
         }
         val retry = suffix?.optInt("retry", 0) ?: 0
         val bodyJs = suffix?.optString("bodyJs")?.takeIf { it.isNotBlank() }
+        // legado UrlOption.webView：声明式要求走隐藏浏览器渲染
+        val webView = suffix?.optBoolean("webView", false) == true
         // 后缀里的 js 可对 URL 再加工
         suffix?.optString("js")?.takeIf { it.isNotBlank() }?.let { js ->
             val vars = mapOf(
@@ -176,7 +179,7 @@ object AnalyzeUrl {
         return UrlRequest(
             url = url, method = method, body = body, headers = hdr,
             charset = charset, retry = retry.coerceIn(0, 3),
-            bodyJs = bodyJs, hasKey = hasKey, finalUrl = url
+            bodyJs = bodyJs, hasKey = hasKey, finalUrl = url, webView = webView
         )
     }
 }

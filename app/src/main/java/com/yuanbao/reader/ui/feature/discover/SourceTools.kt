@@ -429,7 +429,14 @@ fun SourceImportDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) { state.importReport = null; onDismiss() } },
-        title = { Text("导入书源", style = MaterialTheme.typography.titleLarge) },
+        title = {
+            Column {
+                Text("导入书源", style = MaterialTheme.typography.titleLarge)
+                // v4.4：导入区必须有来源标识，不再是一块无说明的输入框
+                Text("当前已导入 ${state.sources.size} 个源 · 来源：用户主动粘贴 / 本地文件",
+                    fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
         text = {
             // v4.1：内容区可上下滚动，诊断报告再长也不会被按钮截断
             Column(
@@ -439,13 +446,37 @@ fun SourceImportDialog(
             ) {
                 ComplianceBanner(compact = true)
                 Spacer(Modifier.height(8.dp))
-                Text("粘贴 https 直链 / legado:// 链接 / JSON，或从文件读取。不预置任何书源。",
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                ) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("来源标识", fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(3.dp))
+                        val last = state.importReport
+                        Text(
+                            if (last != null)
+                                "上次：${last.source}｜格式 ${last.dialect}｜共 ${last.total} 条 / 映射 ${last.mapped} 条"
+                            else "尚无导入记录 · 应用不预置任何书源、订阅地址或书籍内容",
+                            fontSize = 10.sp, lineHeight = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("当前书库：${state.sources.size} 个源（启用 ${
+                            state.sources.count { it.enabled }
+                        } 个）",
+                            fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("三种输入：① https 订阅直链 ② legado:// 导入链接 ③ 直接粘贴 JSON / 从文件读取。",
                     fontSize = 11.sp, lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = text, onValueChange = { text = it },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 200.dp),
+                    label = { Text("书源订阅地址 / legado 链接 / JSON 文本", fontSize = 10.sp) },
                     placeholder = { Text("https://…/full.json 或 legado://import/…?src=… 或 [ {…} ]",
                         fontSize = 11.sp) },
                     maxLines = 8, textStyle = MaterialTheme.typography.bodySmall
