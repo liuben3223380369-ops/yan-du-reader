@@ -74,6 +74,48 @@ class SourceEngine(
         .followRedirects(true)
         .build()
 ) {
+    /**
+     * v4.6 书源发现页：用使用者自己导入的 `ruleExplore` + `exploreUrl` 解析分类书目。
+     * 没有 explore 规则时回退到该源的 search 规则；不预置任何站点、不自动触发。
+     */
+    suspend fun explore(sourceId: String, url: String, page: Int = 1): List<Book> =
+        withContext(Dispatchers.IO) {
+            val s = store.sourceById(sourceId) ?: return@withContext emptyList()
+            try {
+                val req = AnalyzeUrl.build(url.trim(), "", page, s.baseUrl, headers(s))
+                val target = req.url.ifBlank { url.trim() }
+                if (!target.startsWith("http")) return@withContext emptyList()
+                val html = if (req.url.isBlank()) fetch(target, s)
+                    else fetchRequest(req, s).first
+                val vars = mutableMapOf(
+                    "key" to "", "page" to page.toString(),
+                    "baseUrl" to s.baseUrl, "src" to html, "result" to html
+                )
+                val r = if (s.explore.bookList.isNotBlank()) s.explore else s.search
+                if (r.bookList.isBlank()) return@withContext emptyList()
+                val blocks = RuleEvaluator.blocksFor(r.bookList, html, target, vars)
+                if (blocks.isEmpty() || (blocks.size == 1 && blocks[0] == html))
+                    return@withContext emptyList()
+                blocks.mapNotNull { block ->
+                    val c = ctxOf(block, target, s, vars)
+                    val name = RuleEvaluator.eval(r.name, c).trim()
+                    if (name.isBlank()) return@mapNotNull null
+                    val raw = RuleEvaluator.eval(r.bookUrl, c).trim()
+                    Book(
+                        name = name,
+                        author = RuleEvaluator.eval(r.author, c).trim(),
+                        cover = RuleEvaluator.resolve(
+                            RuleEvaluator.eval(r.coverUrl, c).trim(), target),
+                        intro = RuleEvaluator.eval(r.intro, c).trim(),
+                        sourceId = s.id,
+                        sourceUrl = if (raw.isBlank()) target
+                            else RuleEvaluator.resolve(raw, target),
+                        origin = "net", group = s.group
+                    )
+                }
+            } catch (e: Exception) { emptyList() }
+        }
+
     /** 使用者自有凭证，由 AppContainer 注入；为空时不注入任何 Cookie。 */
     var vault: CredentialVault? = null
 

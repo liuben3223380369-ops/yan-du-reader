@@ -10,7 +10,36 @@
 
 全新独立的 Android 阅读器工程，Kotlin + Jetpack Compose，从零实现，不复制任何 GPL / AGPL 项目源码。
 
-**当前版本 v4.5.0 / versionCode 18**：P0 主干 + P1–P5 主体能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + 全量技术能力不折扣 + 红色合规免责 + 动态化健壮性 + 搜索链路按公开实现重写 + 隐藏浏览器渲染 + **真 DOM 选择器 / 按域会话 Cookie / 导入兼容预检 / 结果卡片骨架**，CI 同时产出 debug 与 release 双包（提供 secrets 时自动使用使用者正式私钥）。
+**当前版本 v4.6.0 / versionCode 19**：P0 主干 + P1–P5 主体能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + 全量技术能力不折扣 + 红色合规免责 + 动态化健壮性 + 真 DOM 选择器 / 按域会话 Cookie / 导入兼容预检 + **内置公版书目索引 / 首页 Bento / 分类页 / 书源搜索页 / 2026 M3 Expressive UI 语言**，CI 同时产出 debug 与 release 双包（提供 secrets 时自动使用使用者正式私钥）。
+
+## v4.6.0 · 首页与分类：把「装完是空的」和 2026 UI 一起解决
+
+联网核对了两组事实后动手：**① 2026 当下最火的 UI 语言**；**② 国内外合法公开的图书目录**。
+
+### 调研结论（来源与口径）
+
+- **M3 Expressive 已是 Android 主线**（Google I/O 2026 更新）：弹簧物理动效取代固定 duration/easing、扩展形状等级、强调字阶、分组容器、动态调色板与自适应布局。官方 spring token：expressive default spatial `0.8 / 380`、fast `0.6 / 800`、slow `0.8 / 200`；effects 恒为 damping `1.0` 不弹；页面切换 fade-through + `0.96→1` scale；列表前 6 行 30ms 阶梯；按压 scale 0.98。**M3E 的 Compose API（MaterialExpressiveTheme / MotionScheme）到 material3 1.5.0（2026-11）才稳定**，本工程锁 BOM 2024.02.00（material3 1.2.x），因此按官方公开 token 值自建等价层，不引入未验证 API。
+- **2026 视觉收敛**：Bento Grid 成为信息架构标准范式（统一圆角/内边距节奏比单个单元格更承载层级）；液态玻璃要克制以保证文字对比度；低饱和自然色系（陶土/鼠尾草/米灰/雾蓝）适配阅读类；微交互不再是装饰而是注意力控制，不能帮助决策的动效应删掉；克制动效、拒绝炫技。
+- **阅读类首页**：第一屏只回答「我上次读到哪了」；管理区（我的书）与发现区（我没有的书）明确分区；推荐要给选择依据（题材/来源/一句说明），**不要假称「为你推荐」**；没有记录时不摆空卡片，空态写成产品说明书。
+- **公版目录**：Project Gutenberg 约 7.9 万部（官方 OPDS `gutenberg.org/ebooks/search.opds/`，官方计划 2027 年停用 XML 版、转 OPDS 2.0 JSON）、Gutendex JSON API（`copyright=false` / `languages` / `search` / `topic`）、Open Library OPDS 2.0、Standard Ebooks、Feedbooks 公版区、IA BookServer；中文侧维基文库、中国哲学书电子化计划 ctext、书格、法国国家图书馆 Gallica、国际敦煌项目 IDP、牛津博德利中文珍藏、巴伐利亚州立图书馆东亚馆藏等。
+
+### 落地
+
+| 诉求 | 实现 | 边界 |
+|---|---|---|
+| 内置「国内外全世界公开图书」 | `PublicDomainBooks` 编译期常量：中文 24 + 世界经典 24 + 13 家机构官方入口；`GutendexClient` 在线扩充覆盖 Gutenberg 全站 7 万余部（`copyright=false`） | **只含书目元数据**，不含正文、第三方书源规则、订阅地址、账号；不建 assets、不自动联网；在线扩充只在用户点击后发生 |
+| 创建首页 | Bento 错落网格 + 继续阅读 hero + 今日公版精选 + 分类快捷 + 统计三卡 + 机构入口 | 精选按日期确定性轮换，不冒称个性化；红色声明收为页脚一行 + 可展开全文 |
+| 创建分类页 | 公版目录 / 机构书库 / 书源发现三态；语种 × 体裁 × 时代三维筛选 | 公版状态按来源机构口径标注，现代整理本/译本/影印本另有权属，法域差异由使用者自行确认 |
+| 原分类页换成书源搜索页 | tab 改名「搜索」，8 个工具收进「书源工具」分级卡片 sheet，主体只剩搜索框 + 进度 + 流式结果 | 不预置任何书源 |
+| 导航 | 5 tab（书架/首页/分类/搜索/我的）印章式汉字字标 + 药丸 spring 缩放，仍 64dp；统计收进「我的」二级 | 侧栏同步 5 目的地 |
+| 仔细核验 | 发现 `ruleExplore / exploreRule` 之前**导入时被整块丢弃**：BookSource 无 explore 字段、SourceEngine 无发现页解析。本版补齐模型持久化、导入映射与 `explore()` | 书源发现只列使用者自己导入的源 |
+| 精美 UI | M3E 自建 token（spring / 形状 / 阶梯入场 / 按压形变 / 减少动效）+ Bento + 克制纸感渐变 + 强调字阶 | 不做实时折射液态玻璃、不做装饰性炫技、不做全屏 each-item 弹性 |
+
+### 验证
+
+新增 `tools/test_home.py` 覆盖内置索引边界、Gutendex 解析、首页分区、分类三态、工具收拢、导航重排、explore 接线、M3E token 值与版本；原有 12 套回归继续 PASS。CI 编译 debug / release / androidTest 三产物。
+
+**仍不做且不包装成功能**：预置第三方书源规则集（合规底线，也是「装完不能直接搜网文」的体感差异来源）、Cronet/X5 内核、验证码识别 / 自动登录 / DRM 规避、Room 全量迁移、Gutenberg 全量书目离线打包（7.9 万部元数据体积与时效性问题，改为官方 API 在线扩充）。以上口径按 2026-12 联网信息，官方 OPDS 计划 2027 年切换，届时需同步。
 
 ## v4.5.0 · 对照成熟实现，把能中性补齐的技术底座逐个落地
 

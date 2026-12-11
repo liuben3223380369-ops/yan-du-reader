@@ -14,7 +14,8 @@ import com.yuanbao.reader.store.Store
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class Screen { Bookshelf, Discover, Stats, Settings }
+/** v4.6：首页 / 分类 / 书源搜索 三个新入口；统计收进「我的」二级，仍可直达。 */
+enum class Screen { Bookshelf, Home, Category, Search, Settings, Stats }
 
 /**
  * 单条搜索命中。v4.2 起不再预铺「每个源一个空占位」，

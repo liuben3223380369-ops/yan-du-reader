@@ -143,6 +143,7 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
     if (showSettings) {
         SearchSettingsSheet(config, onChange = { config = it }, onDismiss = { showSettings = false })
     }
+    var showTools by remember { mutableStateOf(false) }
     if (confirmClean) {
         AlertDialog(
             onDismissRequest = { confirmClean = false },
@@ -187,29 +188,65 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
             ) { Text(if (searching) "停止" else "搜索") }
         }
         Spacer(Modifier.height(8.dp))
+        // v4.6：8 个工具不再硬挤两行，统一收进「书源工具」分级卡片 sheet。
+        // 书源搜索页主体只剩搜索框 + 进度 + 结果流。
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { showSources = true }) {
-                Text("书源 ${state.sources.size} 个 ›", fontSize = 12.sp)
+            TextButton(onClick = { showTools = true }) {
+                Text("书源工具 · ${state.sources.size} 个源 ›", fontSize = 12.sp)
             }
-            TextButton(onClick = { showImport = true }) { Text("导入", fontSize = 12.sp) }
-            TextButton(onClick = { showDiag = true }) { Text("搜索诊断", fontSize = 12.sp) }
-            TextButton(onClick = { showSettings = true }) { Text("搜索设置", fontSize = 12.sp) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { showProbe = true }) { Text("书源体检", fontSize = 12.sp) }
-            TextButton(onClick = { if (deadCount > 0) confirmClean = true
-                else state.message = "没有失效源，可先跑一次「书源体检」" }) {
-                Text("清理失效${
-                    if (deadCount > 0) "($deadCount)" else ""
-                }", fontSize = 12.sp,
-                    color = if (deadCount > 0) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            TextButton(onClick = { showLibrary = true }) { Text("公版书库", fontSize = 12.sp) }
             if (hasMore && !searching) {
                 TextButton(onClick = { runSearch(nextOffset, true) }) {
                     Text("继续下一批 ($remaining)", fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        if (showTools) {
+            ModalBottomSheet(onDismissRequest = { showTools = false }) {
+                Column(
+                    Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    ComplianceBanner(compact = true)
+                    Spacer(Modifier.height(10.dp))
+                    Text("书源工具", style = MaterialTheme.typography.titleLarge)
+                    Text("应用不预置任何书源。以下操作只作用于你自己导入的源。",
+                        fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(12.dp))
+                    ToolGroup("书源管理") {
+                        ToolRow("书源列表 / 开关 / 删除", "${state.sources.size} 个") {
+                            showTools = false; showSources = true
+                        }
+                        ToolRow("一键删除失效源", "$deadCount 个健康度为 0") {
+                            showTools = false
+                            if (deadCount > 0) confirmClean = true
+                            else state.message = "没有失效源，可先跑一次「书源体检」"
+                        }
+                    }
+                    ToolGroup("导入与诊断") {
+                        ToolRow("从链接 / JSON / 文件导入", "https · legado:// · 本地") {
+                            showTools = false; showImport = true
+                        }
+                        ToolRow("搜索诊断", "本次搜索逐源记录") {
+                            showTools = false; showDiag = true
+                        }
+                        ToolRow("书源体检", "连通 → 目录 → 正文四级探测") {
+                            showTools = false; showProbe = true
+                        }
+                        ToolRow("搜索设置", "并发 / 超时 / 渲染 / 精确") {
+                            showTools = false; showSettings = true
+                        }
+                    }
+                    ToolGroup("公开资源") {
+                        ToolRow("公版书库", "官方 OPDS 目录 · 默认关闭") {
+                            showTools = false; showLibrary = true
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = { showTools = false }, Modifier.fillMaxWidth()) {
+                        Text("关闭")
+                    }
                 }
             }
         }
@@ -328,3 +365,38 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
     }
 }
 
+
+
+@Composable
+private fun ToolGroup(title: String, body: @Composable ColumnScope.() -> Unit) {
+    Card(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(4.dp))
+            body()
+        }
+    }
+}
+
+@Composable
+private fun ToolRow(title: String, sub: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 12.sp)
+            Text(sub, fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("›", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

@@ -1,4 +1,4 @@
-"""v4.5.0 深度完善专项回归。
+"""v4.6.0 深度完善专项回归。
 
 背景：把使用者提供的 82.68MB 安装包改后缀文件做结构层观察后，
 逐项补齐可中性实现的技术差距（真 DOM 选择器 / 会话 Cookie / 导入预检 /
@@ -110,12 +110,12 @@ def main():
         check(k in st, f"Store: {k}")
 
     print("H. 版本、CI 与文档")
-    check('versionName = "4.5.0"' in g and "versionCode = 18" in g, "版本 4.5.0 / 18")
+    check('versionName = "4.6.0"' in g and "versionCode = 19" in g, "版本 4.6.0 / 19")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_deep.py" in wf, "CI 跑深度完善回归")
-    check("tag_name: v4.5.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v4.6.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
-    check("## v4.5.0" in r and "结构层观察" in r, "README 记录本轮对照结论")
+    check("## v4.6.0" in r and "结构层观察" in r, "README 记录本轮对照结论")
     check("未引入" in r and "Room" in r, "README 如实列出未做项")
 
     if fails:

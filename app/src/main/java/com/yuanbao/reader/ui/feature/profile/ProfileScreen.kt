@@ -52,7 +52,8 @@ fun ProfileScreen(
     scope: CoroutineScope,
     dark: Boolean,
     onDarkChange: (Boolean) -> Unit,
-    onAppearanceChanged: () -> Unit
+    onAppearanceChanged: () -> Unit,
+    onOpenStats: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     var page by remember { mutableStateOf<ProfilePage?>(null) }
@@ -117,6 +118,7 @@ fun ProfileScreen(
                     page = null; toolSheet = "ocr"
                 }
                 ProfileRow("替换与净化规则", "${state.rules.size} 条", RowTail.Summary)
+                ProfileRow("阅读统计", "时长 / 热力图 / 连续阅读", RowTail.Chevron) { onOpenStats() }
                 ProfileRow("离线与缓存", "$bookCount 册在架", RowTail.Chevron) {
                     page = ProfilePage.Cache
                 }

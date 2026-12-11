@@ -3,6 +3,8 @@
 package com.yuanbao.reader.ui
 
 import android.content.res.Configuration
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -163,10 +165,12 @@ object MotionTokens {
     ): ContentTransform {
         if (reduce) return fadeIn(tween(0)) togetherWith fadeOut(tween(0))
         val dir = if (toOrdinal >= fromOrdinal) 1 else -1
-        return (fadeIn(tween(220, easing = EaseOut)) +
-            slideInHorizontally(tween(280, easing = EaseOut)) { (it / 14) * dir }) togetherWith
-            (fadeOut(tween(150)) +
-                slideOutHorizontally(tween(190)) { (-it / 18) * dir })
+        // v4.6：按 M3 Expressive「fade-through + 0.96→1 scale」编排，
+        // 颜色/透明度用 effects（damping 1.0 不弹），几何用 spatial 弹簧。
+        return (fadeIn(Expressive.effectsDefault) +
+            scaleIn(initialScale = 0.96f, animationSpec = Expressive.spatialDefault)) togetherWith
+            (fadeOut(Expressive.effectsFast) +
+                scaleOut(targetScale = 0.98f, animationSpec = Expressive.spatialFast))
     }
 
     /** 翻页：cover / slide / scroll / none，跟随前进或后退方向。 */
@@ -336,10 +340,11 @@ private fun StatRow(label: String, value: String) {
 @Composable
 fun AdaptiveRail(current: Screen, onSelect: (Screen) -> Unit) {
     val entries = listOf(
-        Screen.Bookshelf to "书架" to Icons.Default.Home,
-        Screen.Discover to "分类" to Icons.Default.Search,
-        Screen.Stats to "统计" to Icons.Default.DateRange,
-        Screen.Settings to "我的" to Icons.Default.Settings
+        Triple(Screen.Bookshelf, "书架", "架"),
+        Triple(Screen.Home, "首页", "首"),
+        Triple(Screen.Category, "分类", "类"),
+        Triple(Screen.Search, "搜索", "搜"),
+        Triple(Screen.Settings, "我的", "我")
     )
     NavigationRail(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -354,12 +359,12 @@ fun AdaptiveRail(current: Screen, onSelect: (Screen) -> Unit) {
             }
         }
     ) {
-        entries.forEach { (pair, icon) ->
-            val (target, label) = pair
+        entries.forEach { (target, label, glyph) ->
             NavigationRailItem(
                 selected = current == target,
                 onClick = { onSelect(target) },
-                icon = { Icon(icon, contentDescription = label) },
+                icon = { Text(glyph, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                    fontSize = 18.sp) },
                 label = { Text(label, fontSize = 11.sp) }
             )
         }

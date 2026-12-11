@@ -122,7 +122,9 @@ private fun MainShell(
         val spec = rememberLayoutSpec(maxWidth, maxHeight, reduceMotion, hinge)
         val title = when (screen) {
             Screen.Bookshelf -> "书架"
-            Screen.Discover -> "分类"
+            Screen.Home -> "首页"
+            Screen.Category -> "分类"
+            Screen.Search -> "书源搜索"
             Screen.Stats -> "阅读统计"
             Screen.Settings -> "我的"
         }
@@ -147,14 +149,17 @@ private fun MainShell(
             Box(Modifier.fillMaxSize().sideSafe()) {
                 when (s) {
                     Screen.Bookshelf -> BookshelfScreen(state, spec, onOpen)
-                    Screen.Discover -> DiscoverScreen(state, scope)
+                    Screen.Home -> HomeScreen(state, scope, reduceMotion, onOpen, onSelect)
+                    Screen.Category -> CategoryScreen(state, scope, onOpen)
+                    Screen.Search -> DiscoverScreen(state, scope)
                     Screen.Stats -> StatsScreen(state)
                     Screen.Settings -> ProfileScreen(
                         state = state,
                         scope = scope,
                         dark = dark,
                         onDarkChange = onDarkChange,
-                        onAppearanceChanged = onAppearanceChanged
+                        onAppearanceChanged = onAppearanceChanged,
+                        onOpenStats = { onSelect(Screen.Stats) }
                     )
                 }
             }

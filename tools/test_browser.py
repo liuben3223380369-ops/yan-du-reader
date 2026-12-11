@@ -1,4 +1,4 @@
-"""v4.5.0 隐藏浏览器渲染通道 + 诊断消歧 + 导入区标识 + 规则异常兜底回归。
+"""v4.6.0 隐藏浏览器渲染通道 + 诊断消歧 + 导入区标识 + 规则异常兜底回归。
 
 真机截图证据：
   · 诊断里「全免小说」显示 `Syntax error in regexp pattern near index 12` 被归到
@@ -94,17 +94,17 @@ def main():
 
     print("E. 版本、文档与 CI 接线")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.5.0"' in g and "versionCode = 18" in g, "版本 4.5.0 / 17")
+    check('versionName = "4.6.0"' in g and "versionCode = 19" in g, "版本 4.6.0 / 19")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_browser.py" in wf, "CI 跑浏览器专项回归")
-    check("tag_name: v4.5.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v4.6.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
-    check("## v4.5.0" in r and "隐藏浏览器" in r, "README 记录本轮结论")
+    check("## v4.6.0" in r and "隐藏浏览器" in r, "README 记录本轮结论")
     check("BackstageWebView" in r and "solve_cf_challenge" in r,
           "README 对照公开实现的浏览器通道")
     for f in ["tools/test_sources.py", "tools/test_compat.py", "tools/test_full.py",
               "tools/test_ux.py", "tools/test_dynamic.py", "tools/test_search.py"]:
-        check("4.5.0" in read(f), f"{f} 版本断言已同步")
+        check("4.6.0" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

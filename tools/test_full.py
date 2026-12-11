@@ -134,7 +134,7 @@ def main():
     g = read("app/build.gradle.kts")
     check("System.getenv(\"YANDU_KEYSTORE\")" in g and "official.exists()" in g,
           "CI 可注入使用者正式私钥")
-    check('versionName = "4.5.0"' in g and "versionCode = 18" in g, "版本 4.5.0 / 17")
+    check('versionName = "4.6.0"' in g and "versionCode = 19" in g, "版本 4.6.0 / 19")
     w = read(".github/workflows/build-apk.yml")
     check("SIGNING_KEYSTORE_BASE64" in w and "YANDU_STORE_PASSWORD" in w,
           "CI secrets 接线")

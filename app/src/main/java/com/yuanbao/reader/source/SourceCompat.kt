@@ -177,6 +177,8 @@ object SourceCompat {
             val info = ruleObj(o, "ruleBookInfo", "bookInfoRule", "info")
             val toc = ruleObj(o, "ruleToc", "tocRule", "toc")
             val content = ruleObj(o, "ruleContent", "contentRule", "content")
+            // v4.6：发现页规则（legado ruleExplore / exploreRule）之前被整块丢弃
+            val explore = ruleObj(o, "ruleExplore", "exploreRule", "explore")
 
             val s = rs(search)
             val t = rs(toc)
@@ -220,7 +222,8 @@ object SourceCompat {
                     search = s,
                     info = rs(info),
                     toc = t,
-                    content = c
+                    content = c,
+                    explore = rs(explore)
                 )
             )
         }

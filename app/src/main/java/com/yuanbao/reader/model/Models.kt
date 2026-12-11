@@ -59,7 +59,8 @@ data class BookSource(
     val search: RuleSet = RuleSet(),
     val info: RuleSet = RuleSet(),
     val toc: RuleSet = RuleSet(),
-    val content: RuleSet = RuleSet()
+    val content: RuleSet = RuleSet(),
+    val explore: RuleSet = RuleSet()   // v4.6：ruleExplore / exploreRule，分类页「书源发现」
 ) {
     fun toJson() = JSONObject().apply {
         put("id", id); put("name", name); put("group", group); put("baseUrl", baseUrl)
@@ -68,6 +69,7 @@ data class BookSource(
         put("schemaVersion", schemaVersion)
         put("search", search.toJson()); put("info", info.toJson())
         put("toc", toc.toJson()); put("content", content.toJson())
+        put("explore", explore.toJson())
     }
     companion object {
         fun from(o: JSONObject) = BookSource(
@@ -78,7 +80,8 @@ data class BookSource(
             RuleSet.from(o.optJSONObject("search") ?: JSONObject()),
             RuleSet.from(o.optJSONObject("info") ?: JSONObject()),
             RuleSet.from(o.optJSONObject("toc") ?: JSONObject()),
-            RuleSet.from(o.optJSONObject("content") ?: JSONObject())
+            RuleSet.from(o.optJSONObject("content") ?: JSONObject()),
+            RuleSet.from(o.optJSONObject("explore") ?: JSONObject())
         )
     }
 }

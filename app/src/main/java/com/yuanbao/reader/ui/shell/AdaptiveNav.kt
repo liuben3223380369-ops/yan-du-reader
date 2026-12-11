@@ -1,15 +1,11 @@
 package com.yuanbao.reader.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,16 +18,18 @@ import androidx.compose.ui.unit.sp
 
 /**
  * M3 Expressive flexible navigation bar：64dp（旧 baseline 80dp 已不推荐）。
- * 3–5 个目的地、active indicator 56×32 的药丸、无阴影，手势区不画背景。
- * 番茄小说 2026 版 5–6 tab 且含变现入口是反面案例，砚读保持 4 个。
+ * v4.6 五个目的地：书架 / 首页 / 分类 / 搜索 / 我的，统计收进「我的」二级。
+ * 统一用印章式汉字字标（新中式），不引入未验证的图标资源；
+ * active indicator 56×32 药丸 + spring 缩放，手势区不画背景。
  */
-private data class NavItem(val target: Screen, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private data class NavItem(val target: Screen, val label: String, val glyph: String)
 
 private val NavItems = listOf(
-    NavItem(Screen.Bookshelf, "书架", Icons.Default.Home),
-    NavItem(Screen.Discover, "分类", Icons.Default.Search),
-    NavItem(Screen.Stats, "统计", Icons.Default.DateRange),
-    NavItem(Screen.Settings, "我的", Icons.Default.Settings)
+    NavItem(Screen.Bookshelf, "书架", "架"),
+    NavItem(Screen.Home, "首页", "首"),
+    NavItem(Screen.Category, "分类", "类"),
+    NavItem(Screen.Search, "搜索", "搜"),
+    NavItem(Screen.Settings, "我的", "我")
 )
 
 @Composable
@@ -43,6 +41,10 @@ fun SlimBottomNav(current: Screen, onSelect: (Screen) -> Unit) {
     ) {
         NavItems.forEach { item ->
             val selected = current == item.target
+            val scale by animateFloatAsState(
+                targetValue = if (selected) 1.06f else 1f,
+                animationSpec = Expressive.spatialFast, label = "navPill"
+            )
             Column(
                 Modifier.weight(1f).fillMaxHeight()
                     .clickable { onSelect(item.target) },
@@ -51,18 +53,21 @@ fun SlimBottomNav(current: Screen, onSelect: (Screen) -> Unit) {
             ) {
                 Box(
                     Modifier.size(56.dp, 32.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .graphicsLayer { scaleX = scale; scaleY = scale }
+                        .clip(RoundedCornerShape(Expressive.Shape.large.dp))
                         .background(
                             if (selected) MaterialTheme.colorScheme.secondaryContainer
                             else Color.Transparent
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        item.icon, contentDescription = item.label,
-                        modifier = Modifier.size(22.dp),
-                        tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    Text(
+                        item.glyph, fontSize = if (selected) 17.sp else 15.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                        fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold
+                            else androidx.compose.ui.text.font.FontWeight.Normal,
+                        color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Spacer(Modifier.height(2.dp))
