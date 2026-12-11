@@ -1,0 +1,86 @@
+package com.yuanbao.reader.ui
+
+import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.yuanbao.reader.core.safe
+import com.yuanbao.reader.model.Book
+import com.yuanbao.reader.source.SourceEngine
+import com.yuanbao.reader.store.Store
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class Screen { Bookshelf, Discover, Stats, Settings }
+
+data class SearchGroup(
+    val sourceId: String,
+    val name: String,
+    val books: List<Book> = emptyList(),
+    val status: String = "搜索中…",
+    val costMs: Long = 0
+)
+
+/**
+ * 界面级共享状态。只持有「跨页面需要读」的数据，不承担业务逻辑：
+ * 业务逻辑在 SourceEngine / ContentPipeline / SyncEngine，持久化在 Store。
+ * 之前它与 4 个页面挤在同一个 872 行文件里，改动一处整文件重组。
+ */
+class ReaderState(val store: Store, val engine: SourceEngine) {
+    var books by mutableStateOf(store.books())
+    var sources by mutableStateOf(store.sources())
+    var targets by mutableStateOf(store.syncTargets())
+    var rules by mutableStateOf(store.rules())
+    var config by mutableStateOf(store.readConfig())
+    var groups by mutableStateOf<List<SearchGroup>>(emptyList())
+    var message by mutableStateOf<String?>(null)
+
+    fun refresh() {
+        books = store.books(); sources = store.sources(); targets = store.syncTargets()
+        rules = store.rules(); config = store.readConfig()
+    }
+
+    fun addBook(b: Book) {
+        val list = store.books()
+        if (list.any { it.name == b.name && it.author == b.author }) {
+            message = "《${b.name}》已在书架"; return
+        }
+        list.add(b); store.saveBooks(list); refresh(); message = "已加入《${b.name}》"
+    }
+
+    fun removeBook(b: Book) {
+        store.saveBooks(store.books().filter { it.id != b.id })
+        refresh(); message = "已移出书架"
+    }
+
+    fun importLocal(ctx: Context, uri: Uri) {
+        message = safe("ImportLocal", "导入失败：无法读取该文件") {
+            val dn = uri.lastPathSegment?.substringAfterLast('/') ?: "本地书籍"
+            com.yuanbao.reader.format.BookImporter(ctx, store).import(uri, dn).message
+        }
+    }
+
+    fun importSources(json: String) {
+        val list = safe("ImportSources", emptyList()) { engine.importSources(json) }
+        if (list.isEmpty()) { message = "未解析到有效书源"; return }
+        val all = store.sources().toMutableList()
+        list.forEach { s -> if (all.none { it.baseUrl == s.baseUrl && it.name == s.name }) all.add(s) }
+        store.saveSources(all); refresh(); message = "已导入 ${list.size} 个书源"
+    }
+
+    fun exportSources(): String = JSONArray().apply {
+        store.sources().forEach { put(it.toJson()) }
+    }.toString(2)
+
+    fun backupJson(): String = JSONObject().apply {
+        put("books", JSONArray().apply { store.books().forEach { put(it.toJson()) } })
+        put("sources", JSONArray().apply { store.sources().forEach { put(it.toJson()) } })
+        put("notes", JSONArray().apply { store.notes().forEach { put(it.toJson()) } })
+        put("bookmarks", JSONArray().apply { store.bookmarks().forEach { put(it.toJson()) } })
+        put("progress", JSONArray().apply { store.allProgress().forEach { put(it.toJson()) } })
+        put("deviceId", store.deviceId())
+        put("version", 1)
+        put("updatedAt", System.currentTimeMillis())
+    }.toString(2)
+}

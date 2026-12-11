@@ -5,14 +5,16 @@ plugins {
 
 android {
     namespace = "com.yuanbao.reader"
-    compileSdk = 34
+    // Android 16 (API 36)：targetSdk 36 起系统禁用 edge-to-edge opt-out，
+    // 且大屏忽略方向/尺寸限制，必须靠自适应布局而非写死尺寸。
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.yuanbao.reader"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 8
-        versionName = "1.5.0"
+        targetSdk = 36
+        versionCode = 9
+        versionName = "2.0.0"
     }
 
     signingConfigs {

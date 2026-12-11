@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Android 15+ 强制 edge-to-edge：系统栏透明，由 Compose 精确消费 insets。
+         手势导航栏区域不画不透明遮罩（官方明确这是错误做法）。 -->
     <style name="Theme.PerfectReader" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">@color/paper</item>
     </style>
 </resources>

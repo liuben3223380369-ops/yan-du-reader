@@ -2,7 +2,70 @@
 
 全新独立的 Android 阅读器工程，Kotlin + Jetpack Compose，从零实现，不复制任何 GPL / AGPL 项目源码。
 
-**当前版本 v1.5.0 / versionCode 8**：P0 主干 + P1–P5 **主体**能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + 动态适配与动效 + **主流阅读器布局与设置对标**，CI 同时产出 debug 与独立签名的 release 双包。
+**当前版本 v2.0.0 / versionCode 9**：P0 主干 + P1–P5 **主体**能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + 动态适配与动效 + 主流阅读器布局对标 + **Android 16 全屏 + 分级卡片架构重构**，CI 同时产出 debug 与独立签名的 release 双包。
+
+## v2.0.0 · Android 16 全屏、分级卡片与架构重构
+
+用户反馈：「底栏太高、没有自适应安卓 16 全屏、所有功能界面全部硬挤在一个屏幕里」，要求分级分类卡片式、纯净代码、响应速度与稳定性优化。本轮先联网专项调研，再做骨架级改动。
+
+### 调研的诚实结论（不粉饰）
+
+- **番茄小说本身没有「卡片分组」**：它的「我的 → 设置」是无图标、无卡片、无分区标题的白底通栏列表，靠行内右侧状态摘要承载密度。所以「分级分类卡片式」是砚读自己的设计，不是抄番茄。[报告](docs/番茄小说UI设计专项研究.md)
+- **番茄 2026 版 5–6 tab 且含「赚钱/短剧」一级变现入口，是被集中批评的反面案例**，砚读保持 4 tab，不继承。
+- 番茄**未查到任何 Android 15/16 edge-to-edge 适配的公开资料**【未验证】，且截图显示仍是贴底不透明实色条，因此**不作为参考**，一律按 Android 官方与 M3 规范实现。
+- 番茄约 65% 证据来自截图转录与二手教程，版本漂移明显，报告已逐条标注证据强度与「未验证」清单。
+- 可直接复用的两条：① **行尾三态互斥**（Switch / 状态文本 / Chevron 永不并存）；② 阅读设置**面板 7 组 : 更多设置二级页 ≈ 1:2**，判据是「要边看正文边反复调的进面板，读一次说明就够的进二级页」。
+- Android 官方：targetSdk 35+ 强制 edge-to-edge，**36 起连 opt-out 都禁用**；手势导航栏应保持透明，「给手势栏加背景」是明确错误做法。M3 Expressive 把 navigation bar 从 80dp 降到 **64dp**。
+
+### 1. Android 16 全屏与底栏
+
+| 项 | 之前 | 现在 |
+|---|---|---|
+| SDK | compileSdk/targetSdk 34 | **36**（CI 同步装 `platforms;android-36`） |
+| 窗口 | Scaffold 默认 insets，虚高 | `setDecorFitsSystemWindows(false)` + 透明系统栏 + `isNavigationBarContrastEnforced=false` + 图标随主题反转 |
+| insets | 分散、重复消费 | 收口 `ui/shell/Insets.kt`：根背景画到物理边缘 / chrome 消费状态栏+左右挖孔 / 内容只补左右 / 手势区透明占位 |
+| 底栏 | M3 baseline 80dp | **64dp flexible nav bar**，4 tab、56×32 药丸选中态、无阴影；手势区不画不透明遮罩 |
+| 大屏 | 固定尺寸假设 | 沿用 `LayoutSpec` 动态分档；targetSdk 36 忽略方向限制后靠自适应而非写死尺寸 |
+
+### 2. 分级分类卡片式 IA
+
+```
+一级 tab「我的」
+└─ 分区卡片 × 5：阅读外观 / 内容与书源 / 同步与备份 / 进阶能力 / 关于与诊断
+   └─ 行项（行尾三态互斥）
+      └─ 二级 ModalBottomSheet（按 group 渲染）
+```
+
+原先 `SettingsScreen + AdvancedSections` 把 20+ 项平铺一屏的写法已删除；`Advanced.kt` 改为按 `group` 过滤的二级页内容提供者。**开发态诊断信息**（网格列数、字符守恒、版本号、合规声明）从书架与阅读页主界面移除，统一收口到「关于与诊断」，阅读页保持纯净。
+
+### 3. 代码架构（物理分层，包内兼容避免大爆炸式改写）
+
+```
+core/        AppContainer（单一依赖容器）/ AppDispatchers / Safe / DebouncedSave
+store/       Store（内存快照缓存 + 原子写 + 档案隔离）
+ui/shell/    ReaderShell / AdaptiveNav / Insets
+ui/state/    AppState（Screen / SearchGroup / ReaderState）
+ui/components/ Cards（CategoryCard / ProfileRow / SectionCard / 阅读设置原子组件）
+ui/feature/  bookshelf / discover / stats / profile
+ui/          Theme / Motion / Dynamics / ReaderScreen / Advanced / ReaderExtras ...
+```
+
+872 行的 `Screens.kt` 已删除并按职责拆成 3 个 feature 文件；1028 行的 `ReaderScreen.kt` 抽出全部展示组件到 `components/`。全仓重复定义检查为 0。
+
+### 4. 响应速度 / 稳定性 / 健壮性
+
+- **Store 读路径**：之前每次 `books()` / `progress()` / `chapters()` 都读磁盘并重新解析 JSON，书架每个 item 重组触发一次 I/O。现在以「档案 + 文件名」缓存序列化快照，读路径不碰磁盘；`load()` 返回副本防调用方 mutate 污染全局状态；写成功同步更新快照。
+- **配置落盘**：之前字号滑杆每帧写一次 JSON。现在 `rememberConfigWriter` 内存态即时生效 + 200ms 静默期合并写盘 + 离开页面强制 flush。
+- **重组治理**：Lazy 列表稳定 key；`CompositionLocal` 与共享作用域提到父层，不在 item 内重复订阅；`derivedStateOf` 用于滚动派生状态。
+- **原子与隔离**：tmp + rename 原子替换；档案切换用 key 前缀天然隔离；`clearAll` 同步失效缓存。
+- **错误边界**：`safe` / `safeRun` / `safeLaunch` 统一打点，替换散落的空 `catch {}`；网络、备份、字体导入、导出、书摘卡全部有兜底值与用户可见消息。
+- **生命周期**：屏幕亮度、屏幕常亮、TTS、亮度恢复都在 `DisposableEffect` 里成对处理。
+
+### 5. 验证
+
+`tools/test_shell.py`（新增）：64dp 底栏、4 tab 范围、Android 16 insets 无重复消费、分级 IA 深度 ≥3、16 条行项三态互斥、5 项性能/健壮性决策。加上原有 490 章 × 6 环境严格连续切片守恒、8 种窗口动态布局矩阵、简繁归一化守恒，本机与 CI 全部 PASS。
+
+**仍不打折的边界**：见下方「尚未做到」表。本版仍未做 EPUB CSS 精排 / 固定版式 / MOBI / DRM、扫描 PDF 版面分析与 OCR、流式 TTS 与后台保活、内置 AI 模型、Jetpack WindowManager 真实铰链姿态（当前是宽度阈值近似）、单本覆盖全局阅读配置、正式签名与商店上架、Android 仪器测试与真机截图矩阵。番茄的「精简模式」、目录行信息密度、各商业 App 的「我的」完整结构在报告里均标【未验证】，未替它们补全。
 
 本轮调研报告见 [`docs/主流阅读软件布局与阅读设置研究.md`](docs/主流阅读软件布局与阅读设置研究.md)，含 16 款 App × 25 项设置对照矩阵与证据类型标注。
 

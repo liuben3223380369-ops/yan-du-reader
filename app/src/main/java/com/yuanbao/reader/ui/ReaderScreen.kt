@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yuanbao.reader.cache.CacheManager
+import com.yuanbao.reader.core.rememberConfigWriter
 import com.yuanbao.reader.content.ContentPipeline
 import com.yuanbao.reader.model.Book
 import com.yuanbao.reader.model.ReadConfig
@@ -52,88 +53,6 @@ import kotlin.math.roundToInt
 /** 翻页动画的目标：章 + 页 + 方向，保证旧页在过渡期间仍显示旧内容。 */
 private data class Turn(val chapter: Int, val page: Int, val dir: Int)
 
-/** 阅读页底栏入口：线性极简符号 + 文字，避免位移干扰正文（只做淡入淡出）。 */
-@Composable
-private fun ChromeEntry(
-    glyph: String,
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier.clickable(onClick = onClick).padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(glyph, fontSize = 20.sp, color = Color(0xFFEDE6DF), lineHeight = 22.sp)
-        Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 10.sp, color = Color(0xFFB9AEA3))
-    }
-}
-
-/** 背景纹理只作用于绘制层，不参与 TextMeasurer 测量（报告 P2-2 口径）。 */
-private fun textureBrush(id: Int): Brush = when (id) {
-    1 -> Brush.verticalGradient(
-        listOf(Color.Transparent, Color(0x0A6B5A45), Color.Transparent, Color(0x086B5A45))
-    )
-    2 -> Brush.linearGradient(
-        listOf(Color.Transparent, Color(0x0C7C9A6B), Color.Transparent, Color(0x087C9A6B))
-    )
-    else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-}
-
-@Composable
-private fun SettingSlider(
-    label: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    valueText: String,
-    onChange: (Float) -> Unit
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 12.sp, modifier = Modifier.width(76.dp))
-        Text(valueText, fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    Slider(value = value, onValueChange = onChange, valueRange = range,
-        modifier = Modifier.height(28.dp))
-}
-
-@Composable
-private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
-@Composable
-private fun SettingRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(ShapeTokens.Small)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                else Color.Transparent
-            )
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text("›", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun StylePill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(
-        modifier.clip(ShapeTokens.Medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) { Text(text, fontSize = 16.sp) }
-}
-
 @Composable
 fun ReaderScreen(
     book: Book,
@@ -142,6 +61,8 @@ fun ReaderScreen(
     volumeTurn: Int = 0
 ) {
     val ctx = LocalContext.current
+    // 拖动滑杆时内存态立即生效，磁盘写入合并到静默期
+    val writeConfig = rememberConfigWriter(state.store)
     val scope = rememberCoroutineScope()
     val cache = remember { CacheManager(ctx) }
     var cfg by remember { mutableStateOf(state.store.readConfig()) }
@@ -613,7 +534,7 @@ fun ReaderScreen(
                         Modifier.weight(1f)
                     ) {
                         cfg = cfg.copy(background = if (cfg.background == "night") "paper" else "night")
-                        state.store.saveReadConfig(cfg)
+                        writeConfig(cfg)
                     }
                     ChromeEntry("◎", "设置", Modifier.weight(1f)) {
                         stylePage = "main"; showSettings = true
@@ -647,7 +568,7 @@ fun ReaderScreen(
                 dst.outputStream().use { o -> i.copyTo(o) }
             }
             cfg = cfg.copy(fontPath = dst.absolutePath)
-            state.store.saveReadConfig(cfg)
+            writeConfig(cfg)
             state.message = "字体已导入，正文正在按新字体重排"
         } catch (e: Exception) {
             state.message = "字体导入失败：${e.message}"
@@ -684,36 +605,36 @@ fun ReaderScreen(
                     "spacing" -> {
                         SettingSlider("行距", cfg.lineSpacing, 1.2f..2.4f,
                             "%.1f".format(cfg.lineSpacing)) { v ->
-                            cfg = cfg.copy(lineSpacing = v); state.store.saveReadConfig(cfg)
+                            cfg = cfg.copy(lineSpacing = v); writeConfig(cfg)
                         }
                         SettingSlider("段距", cfg.paragraphSpacing, 0f..32f,
                             "${cfg.paragraphSpacing.toInt()}dp") { v ->
-                            cfg = cfg.copy(paragraphSpacing = v); state.store.saveReadConfig(cfg)
+                            cfg = cfg.copy(paragraphSpacing = v); writeConfig(cfg)
                         }
                         SettingSlider("字距", cfg.letterSpacing, 0f..3f,
                             "%.1f".format(cfg.letterSpacing)) { v ->
-                            cfg = cfg.copy(letterSpacing = v); state.store.saveReadConfig(cfg)
+                            cfg = cfg.copy(letterSpacing = v); writeConfig(cfg)
                         }
                         SettingSlider("页边距", cfg.pageMargin, 8f..48f,
                             "${cfg.pageMargin.toInt()}dp") { v ->
-                            cfg = cfg.copy(pageMargin = v); state.store.saveReadConfig(cfg)
+                            cfg = cfg.copy(pageMargin = v); writeConfig(cfg)
                         }
                         SettingSlider("首行缩进", cfg.firstLineIndent, 0f..4f,
                             "${cfg.firstLineIndent.toInt()} 格") { v ->
-                            cfg = cfg.copy(firstLineIndent = v); state.store.saveReadConfig(cfg)
+                            cfg = cfg.copy(firstLineIndent = v); writeConfig(cfg)
                         }
                         SettingSwitch("两端对齐", cfg.justify) { v ->
-                            cfg = cfg.copy(justify = v); state.store.saveReadConfig(cfg)
+                            cfg = cfg.copy(justify = v); writeConfig(cfg)
                         }
                         SettingSwitch("简体转繁体", cfg.traditional) { v ->
-                            cfg = cfg.copy(traditional = v); state.store.saveReadConfig(cfg)
+                            cfg = cfg.copy(traditional = v); writeConfig(cfg)
                         }
                         Text("以上五项会触发整章重排；颜色与亮度不会。",
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     "font" -> {
                         SettingRow("系统默认字体", cfg.fontPath.isBlank()) {
-                            cfg = cfg.copy(fontPath = ""); state.store.saveReadConfig(cfg)
+                            cfg = cfg.copy(fontPath = ""); writeConfig(cfg)
                             state.message = "已切回系统字体"
                         }
                         SettingRow("导入 TTF / OTF 字体", false) {
@@ -795,7 +716,7 @@ fun ReaderScreen(
                                     selected = cfg.fontSize == preset.fontSize &&
                                         cfg.lineSpacing == preset.lineSpacing,
                                     onClick = {
-                                        cfg = preset; state.store.saveReadConfig(preset)
+                                        cfg = preset; writeConfig(preset)
                                     },
                                     label = { Text(label, fontSize = 11.sp) }
                                 )
@@ -811,14 +732,14 @@ fun ReaderScreen(
                         ) {
                             StylePill("A⁻", Modifier.weight(1f)) {
                                 cfg = cfg.copy(fontSize = (cfg.fontSize - 1f).coerceIn(14f, 34f))
-                                state.store.saveReadConfig(cfg)
+                                writeConfig(cfg)
                             }
                             Text("${cfg.fontSize.toInt()}", fontSize = 16.sp,
                                 modifier = Modifier.widthIn(min = 40.dp),
                                 textAlign = TextAlign.Center)
                             StylePill("A⁺", Modifier.weight(1f)) {
                                 cfg = cfg.copy(fontSize = (cfg.fontSize + 1f).coerceIn(14f, 34f))
-                                state.store.saveReadConfig(cfg)
+                                writeConfig(cfg)
                             }
                         }
                         Spacer(Modifier.height(10.dp))
@@ -848,7 +769,7 @@ fun ReaderScreen(
                                         )
                                         .clickable {
                                             cfg = cfg.copy(background = k)
-                                            state.store.saveReadConfig(cfg)
+                                            writeConfig(cfg)
                                         }
                                 )
                             }
@@ -885,7 +806,7 @@ fun ReaderScreen(
                                 FilterChip(selected = cfg.pageAnim == k,
                                     onClick = {
                                         cfg = cfg.copy(pageAnim = k)
-                                        state.store.saveReadConfig(cfg)
+                                        writeConfig(cfg)
                                     },
                                     label = { Text(label, fontSize = 11.sp) })
                             }

@@ -35,7 +35,8 @@ jobs:
           echo "SDK=$SDK"
           ls "$SDK" || true
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "platforms;android-36" "build-tools;34.0.0" > /dev/null 2>&1 || true
+          echo "== 已安装 platforms =="
           ls "$SDK/platforms" || true
 
       - name: Gradle 8.2
@@ -84,6 +85,8 @@ jobs:
           python3 tools/test_pagination.py
           echo "== 动态布局决策回归 =="
           python3 tools/test_layout.py
+          echo "== Shell / 分级 IA / Android 16 insets 回归 =="
+          python3 tools/test_shell.py
           echo "== 签名校验 =="
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null || \
@@ -93,21 +96,20 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.5.0-${{ github.run_number }}
-          name: 砚读 v1.5.0 · 主流阅读器布局与设置对标版 (build ${{ github.run_number }})
+          tag_name: v2.0.0-${{ github.run_number }}
+          name: 砚读 v2.0.0 · Android 16 全屏 + 分级卡片架构重构 (build ${{ github.run_number }})
           body: |
             全新独立 Kotlin + Jetpack Compose 工程。P0 主干与 P1–P5 主体能力已落地，仍有明确缺口，详见仓库 README「尚未做到」清单；本版不宣称完整。
-            本轮先联网调研 16 款主流阅读 App 的界面布局与阅读设置项（报告见仓库 docs/），再按结论重构，不是凭感觉改配色：
-            · 调研结论：跨阵营基线只有 7 项（字号/夜间/亮度/背景色板/翻页模式/上下滚动/字体切换）；开源阅读器设置厚度 14–20 项，商业 App 收敛到 8–15 项；中文主流是「点中部唤出 + 底部四入口 + 底部 sheet 两级面板」。
-            · 阅读页三段式骨架：顶栏（返回/书名/预取/换源/更多）+ 正文 + 底栏（章节进度条 + 目录/夜间/设置三入口），悬浮「听」按钮常驻；chromeVisible 单一状态源。
-            · 设置面板改为两级：首屏 6 项（亮度+护眼 / 字号 A⁻ 数值 A⁺ / 字体 / 六色球 / 背景纹理 / 翻页五态）+ 风格预设 + 自动阅读，二级页含间距设置（行距/段距/字距/页边距/首行缩进/两端对齐/简繁）、字体导入、更多工具（屏幕常亮/自动阅读速度/笔记/伴读/平行/书签/换源/预取/守恒自检）。
-            · 目录页长目录治理：会话内倒序（不落盘）、顺序切换不主动滚动、一次性「回到当前章」、绝对章号、当前章高亮与读到百分比。
-            · 基线补齐：亮度写 Activity screenBrightness、护眼与三种背景纹理（纯绘制层，不参与测量）、音量键翻页（Activity 层拦截）、自动阅读、屏幕常亮、字体 TTF/OTF 导入、章内字符偏移百分比 + 电量/时钟状态条。
-            · 书架网格/列表双形态，列表态信息密度更高；底部 tab 对齐「书架/分类/统计/我的」；大屏侧栏与动态 LayoutSpec 沿用 v1.4.0。
-            · 分页守恒口径按调研修正：简繁转换作为「原始文本 → 测量」之间的输入归一化，守恒断言在归一化后的同一文本上执行，避免多字词语替换破坏朴素字符数守恒。
-            v1.4.0 动态适配与动效；v1.3.0 TextMeasurer 同引擎分页 + LayoutKey 环境快照 + onTextLayout 闭环。
-            CI 回归：490 章 × 6 种运行时环境严格连续切片守恒与进度锚点、8 种窗口组合动态布局矩阵、简繁归一化守恒，全部 PASS。
-            合规：只借鉴交互范式，不移植 GPL/AGPL 代码、不复制美术资产、不预置书源与内容、不预置非自由字体。
+            本轮针对「底栏太高、没有自适应 Android 16 全屏、所有功能硬挤一屏」，先联网专项调研番茄小说 UI 与 Android 16 官方规范，再做架构级重构（报告见 docs/番茄小说UI设计专项研究.md）：
+            · 调研诚实结论：番茄本身没有卡片分组（「我的→设置」是白底通栏列表），2026 版 5–6 tab 含变现入口是反面案例。砚读只借它的「行尾三态互斥」与「面板 7 组 : 二级页 ≈ 1:2」分层规则，卡片式 IA 是自己的设计。番茄的 Android 15/16 edge-to-edge 适配无任何公开资料，标未验证，一律按官方文档实现。
+            · Android 16：compileSdk / targetSdk 升到 36；Activity 显式 setDecorFitsSystemWindows(false) + 透明系统栏 + 关闭 navigationBarContrastEnforced；XML 主题声明透明状态/导航栏；系统栏图标随深浅主题反转。targetSdk 36 起系统禁用 edge-to-edge opt-out，大屏忽略方向限制，因此布局必须自适应。
+            · insets 分工收口到 ui/shell/Insets.kt：根背景画到物理边缘、chrome 消费状态栏+左右挖孔、内容只补左右、64dp 底栏实色、手势区用 navigationBars 高度做透明占位（不再给手势栏画不透明遮罩）。底栏由 Scaffold 默认 80dp 改为 M3 Expressive 64dp flexible nav bar，4 个 tab、56×32 药丸选中态、无阴影。
+            · 分级分类卡片式「我的」：一级 tab → 5 个分区卡片（阅读外观 / 内容与书源 / 同步与备份 / 进阶能力 / 关于与诊断）→ 行项 → 二级 sheet。每条行尾只出现 开关 / 状态摘要 / 跳转箭头 三者之一。原先 SettingsScreen + AdvancedSections 把 20+ 项平铺一屏的写法已删除；Advanced 改为按 group 渲染的二级页提供者。开发态诊断（列数、守恒、版本）统一收口到「关于与诊断」，主界面不再显示。
+            · 代码架构：新增 core/（AppContainer 单一依赖容器、AppDispatchers、Safe 错误边界、DebouncedSave 防抖落盘）、ui/shell/（ReaderShell / AdaptiveNav / Insets）、ui/state/（AppState）、ui/components/（Cards 卡片组件）、ui/feature/（bookshelf / discover / stats / profile）。872 行的 Screens.kt 与 1028 行的 ReaderScreen.kt 按职责拆开，重复定义清零。
+            · 响应速度：Store 加「档案+文件名」内存快照缓存，书架每个 item 不再每次重组读磁盘；阅读配置滑杆改为内存态即时生效 + 200ms 防抖落盘 + 离开页面 flush（原先每帧写一次 JSON）；Lazy 列表稳定 key，CompositionLocal 提到父层读取。
+            · 稳定性 / 健壮性：写路径 tmp+rename 原子替换、load 返回副本防 mutate 污染、档案切换用 key 前缀隔离、网络与文件操作统一走 safe / safeLaunch 边界（不再有空 catch）、亮度/常亮/TTS 在 dispose 时恢复、字体与备份导入加异常兜底。
+            · CI 新增 tools/test_shell.py：64dp 底栏、4 tab、Android 16 insets 无重复消费、分级 IA 深度 ≥3、行尾三态互斥、性能与健壮性决策，全部 PASS；原有 490 章 × 6 环境字符守恒、8 种窗口动态布局、简繁归一化守恒继续 PASS。
+            合规：只借鉴信息架构与交互范式，不移植 GPL/AGPL 代码、不复制美术资产与 Logo、不预置书源与内容、不预置非自由字体。
             应用不预置任何书源与小说内容。
           files: |
             app/build/outputs/apk/debug/*.apk

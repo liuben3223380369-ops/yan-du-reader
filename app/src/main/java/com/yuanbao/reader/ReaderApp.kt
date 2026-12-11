@@ -1,18 +1,15 @@
 package com.yuanbao.reader
 
 import android.app.Application
-import com.yuanbao.reader.source.SourceEngine
-import com.yuanbao.reader.store.Store
+import com.yuanbao.reader.core.AppContainer
 
+/** 应用入口：只负责创建唯一依赖容器，界面不自行 new 任何 repository / cache。 */
 class ReaderApp : Application() {
-    lateinit var store: Store
-        private set
-    lateinit var engine: SourceEngine
+    lateinit var container: AppContainer
         private set
 
     override fun onCreate() {
         super.onCreate()
-        store = Store(this)
-        engine = SourceEngine(store)
+        container = AppContainer(this)
     }
 }
