@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.yuanbao.reader.core.AppContainer
+import com.yuanbao.reader.ui.feature.home.CategoryScreen
+import com.yuanbao.reader.ui.feature.home.HomeScreen
 import com.yuanbao.reader.model.Book
 import kotlinx.coroutines.CoroutineScope
 

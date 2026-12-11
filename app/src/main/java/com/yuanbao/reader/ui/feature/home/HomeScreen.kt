@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -142,7 +144,7 @@ fun HomeScreen(
                         PublicDomainBooks.genres.forEach { g ->
                             AssistChip(onClick = { onNavigate(Screen.Category) },
                                 label = { Text(g, fontSize = 11.sp) },
-                                shape = RoundedCornerShape(Expressive.Shape.full))
+                                shape = RoundedCornerShape(Expressive.Shape.pill.dp))
                         }
                     }
                 }

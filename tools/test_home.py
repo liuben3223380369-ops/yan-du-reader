@@ -120,6 +120,9 @@ def main():
         check(k in nav, f"AdaptiveNav: {k}")
     check("Triple(Screen.Home" in rail and "Triple(Screen.Search" in rail,
           "侧栏同步 5 目的地")
+    check("import com.yuanbao.reader.ui.feature.home.HomeScreen" in shell and
+          "import com.yuanbao.reader.ui.feature.home.CategoryScreen" in shell,
+          "子包页面在壳里显式 import")
     for k in ["Screen.Home -> HomeScreen(", "Screen.Category -> CategoryScreen(",
               "Screen.Search -> DiscoverScreen(", "Screen.Stats -> StatsScreen(",
               'Screen.Search -> "书源搜索"', "onOpenStats = { onSelect(Screen.Stats) }"]:
