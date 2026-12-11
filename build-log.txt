@@ -54,11 +54,11 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
-> Task :app:mergeDebugJniLibFolders
 > Task :app:processDebugManifestForPackage
 > Task :app:checkDebugDuplicateClasses
 > Task :app:processDebugResources
 > Task :app:mergeExtDexDebug
+> Task :app:mergeDebugJniLibFolders
 > Task :app:mergeLibDexDebug
 > Task :app:mergeDebugNativeLibs NO-SOURCE
 > Task :app:stripDebugDebugSymbols NO-SOURCE
@@ -111,14 +111,14 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:compileDebugAndroidTestShaders NO-SOURCE
 > Task :app:generateDebugAndroidTestAssets UP-TO-DATE
 > Task :app:mergeDebugAndroidTestAssets
-> Task :app:compressDebugAndroidTestAssets
 > Task :app:mergeDebugAndroidTestResources
+> Task :app:compressDebugAndroidTestAssets
 > Task :app:desugarDebugAndroidTestFileDependencies
 > Task :app:mergeDebugAndroidTestJniLibFolders
-> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
 > Task :app:processDebugAndroidTestResources
-> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
 > Task :app:mergeReleaseResources
+> Task :app:checkDebugAndroidTestDuplicateClasses
 > Task :app:processReleaseResources
 > Task :app:bundleReleaseResources
 > Task :app:mergeExtDexDebugAndroidTest
@@ -126,123 +126,82 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:validateSigningDebugAndroidTest
 > Task :app:writeDebugAndroidTestSigningConfigVersions
 > Task :app:compileDebugKotlin
-> Task :app:compileReleaseKotlin
 e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/components/PublicBookSheet.kt:23:30 Unresolved reference: state
 e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/components/PublicBookSheet.kt:40:12 Unresolved reference: ReaderState
 e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/components/PublicBookSheet.kt:116:43 Variable expected
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:29:30 Unresolved reference: state
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:46:12 Unresolved reference: ReaderState
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:233:32 Unresolved reference: TextOverflow
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:254:12 Unresolved reference: ReaderState
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:256:42 Unresolved reference: it
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:256:56 Unresolved reference: it
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:280:35 Unresolved reference: id
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:286:28 Unresolved reference: name
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:287:51 Unresolved reference: exploreUrl
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:290:56 Unresolved reference: id
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:290:62 Unresolved reference: exploreUrl
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:291:67 Unresolved reference: id
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:298:64 Unresolved reference: id
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:299:75 Unresolved reference: id
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:343:12 Unresolved reference: ReaderState
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:28:30 Unresolved reference: state
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:29:30 Unresolved reference: state
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:45:12 Unresolved reference: ReaderState
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:49:18 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:55:38 Unresolved reference: it
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:61:5 Unresolved reference: LazyColumn
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:66:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:67:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:76:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:77:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:83:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:84:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:92:52 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:97:62 Unresolved reference: TextOverflow
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:107:52 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:110:52 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:117:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:118:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:121:36 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:135:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:136:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:138:71 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:143:63 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:145:77 Unresolved reference: full
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:153:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:154:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:164:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:165:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:168:36 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:198:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:199:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:282:18 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:289:72 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:308:36 Unresolved reference: TextOverflow
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:351:42 Unresolved reference: TextOverflow
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/shell/AdaptiveNav.kt:44:26 Type 'State<Float>' has no method 'getValue(Nothing?, KProperty<*>)' and thus it cannot serve as a delegate
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/shell/ReaderShell.kt:152:36 Unresolved reference: HomeScreen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/shell/ReaderShell.kt:153:40 Unresolved reference: CategoryScreen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:18:28 Unresolved reference: style
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:30:30 Unresolved reference: state
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:47:12 Unresolved reference: ReaderState
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:234:32 Unresolved reference: TextOverflow
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:255:12 Unresolved reference: ReaderState
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:257:42 Unresolved reference: it
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:257:56 Unresolved reference: it
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:281:35 Unresolved reference: id
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:287:28 Unresolved reference: name
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:288:51 Unresolved reference: exploreUrl
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:291:56 Unresolved reference: id
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:291:62 Unresolved reference: exploreUrl
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:292:67 Unresolved reference: id
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:299:64 Unresolved reference: id
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:300:75 Unresolved reference: id
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:344:12 Unresolved reference: ReaderState
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:19:28 Unresolved reference: style
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:30:30 Unresolved reference: state
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:31:30 Unresolved reference: state
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:47:12 Unresolved reference: ReaderState
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:51:18 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:57:38 Unresolved reference: it
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:94:52 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:99:62 Unresolved reference: TextOverflow
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:109:52 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:112:52 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:123:36 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:140:71 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:145:63 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:170:36 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:284:18 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:291:72 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:310:36 Unresolved reference: TextOverflow
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:353:42 Unresolved reference: TextOverflow
 
 > Task :app:compileReleaseKotlin FAILED
-
-> Task :app:compileDebugKotlin
 e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/components/PublicBookSheet.kt:23:30 Unresolved reference: state
 e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/components/PublicBookSheet.kt:40:12 Unresolved reference: ReaderState
 e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/components/PublicBookSheet.kt:116:43 Variable expected
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:29:30 Unresolved reference: state
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:46:12 Unresolved reference: ReaderState
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:233:32 Unresolved reference: TextOverflow
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:254:12 Unresolved reference: ReaderState
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:256:42 Unresolved reference: it
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:256:56 Unresolved reference: it
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:280:35 Unresolved reference: id
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:286:28 Unresolved reference: name
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:287:51 Unresolved reference: exploreUrl
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:290:56 Unresolved reference: id
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:290:62 Unresolved reference: exploreUrl
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:291:67 Unresolved reference: id
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:298:64 Unresolved reference: id
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:299:75 Unresolved reference: id
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:343:12 Unresolved reference: ReaderState
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:28:30 Unresolved reference: state
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:29:30 Unresolved reference: state
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:45:12 Unresolved reference: ReaderState
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:49:18 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:55:38 Unresolved reference: it
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:61:5 Unresolved reference: LazyColumn
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:66:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:67:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:76:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:77:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:83:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:84:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:92:52 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:97:62 Unresolved reference: TextOverflow
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:107:52 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:110:52 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:117:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:118:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:121:36 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:135:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:136:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:138:71 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:143:63 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:145:77 Unresolved reference: full
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:153:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:154:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:164:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:165:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:168:36 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:198:9 Unresolved reference: item
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:199:13 @Composable invocations can only happen from the context of a @Composable function
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:282:18 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:289:72 Unresolved reference: Screen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:308:36 Unresolved reference: TextOverflow
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:351:42 Unresolved reference: TextOverflow
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/shell/AdaptiveNav.kt:44:26 Type 'State<Float>' has no method 'getValue(Nothing?, KProperty<*>)' and thus it cannot serve as a delegate
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/shell/ReaderShell.kt:152:36 Unresolved reference: HomeScreen
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/shell/ReaderShell.kt:153:40 Unresolved reference: CategoryScreen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:18:28 Unresolved reference: style
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:30:30 Unresolved reference: state
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:47:12 Unresolved reference: ReaderState
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:234:32 Unresolved reference: TextOverflow
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:255:12 Unresolved reference: ReaderState
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:257:42 Unresolved reference: it
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:257:56 Unresolved reference: it
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:281:35 Unresolved reference: id
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:287:28 Unresolved reference: name
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:288:51 Unresolved reference: exploreUrl
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:291:56 Unresolved reference: id
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:291:62 Unresolved reference: exploreUrl
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:292:67 Unresolved reference: id
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:299:64 Unresolved reference: id
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:300:75 Unresolved reference: id
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/CategoryScreen.kt:344:12 Unresolved reference: ReaderState
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:19:28 Unresolved reference: style
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:30:30 Unresolved reference: state
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:31:30 Unresolved reference: state
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:47:12 Unresolved reference: ReaderState
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:51:18 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:57:38 Unresolved reference: it
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:94:52 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:99:62 Unresolved reference: TextOverflow
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:109:52 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:112:52 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:123:36 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:140:71 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:145:63 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:170:36 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:284:18 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:291:72 Unresolved reference: Screen
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:310:36 Unresolved reference: TextOverflow
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:353:42 Unresolved reference: TextOverflow
 
 > Task :app:compileDebugKotlin FAILED
 
@@ -251,7 +210,7 @@ FAILURE: Build completed with 2 failures.
 1: Task failed with an exception.
 -----------
 * What went wrong:
-Execution failed for task ':app:compileReleaseKotlin'.
+Execution failed for task ':app:compileDebugKotlin'.
 > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
    > Compilation error. See log for more details
 
@@ -261,7 +220,7 @@ Execution failed for task ':app:compileReleaseKotlin'.
 > Get more help at https://help.gradle.org.
 
 * Exception is:
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileReleaseKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.lambda$executeIfValid$1(ExecuteActionsTaskExecuter.java:149)
 	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:282)
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:147)
@@ -451,7 +410,7 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 2: Task failed with an exception.
 -----------
 * What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
+Execution failed for task ':app:compileReleaseKotlin'.
 > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
    > Compilation error. See log for more details
 
@@ -461,7 +420,7 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Get more help at https://help.gradle.org.
 
 * Exception is:
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileReleaseKotlin'.
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.lambda$executeIfValid$1(ExecuteActionsTaskExecuter.java:149)
 	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:282)
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:147)
@@ -658,5 +617,5 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 
 ==============================================================================
 
-BUILD FAILED in 2m 59s
+BUILD FAILED in 2m 4s
 75 actionable tasks: 75 executed
