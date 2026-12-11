@@ -44,10 +44,10 @@ jobs:
         with:
           gradle-version: '8.2'
 
-      - name: 编译 Debug / Release 双包
+      - name: 编译 Debug / Release 双包 + 仪器测试 APK
         run: |
           set +e
-          gradle assembleDebug assembleRelease --no-daemon --stacktrace > build_output.txt 2>&1
+          gradle assembleDebug assembleRelease assembleDebugAndroidTest --no-daemon --stacktrace > build_output.txt 2>&1
           code=$?
           echo "gradle exit=$code"
           tail -n 120 build_output.txt
@@ -87,6 +87,8 @@ jobs:
           python3 tools/test_layout.py
           echo "== Shell / 分级 IA / Android 16 insets 回归 =="
           python3 tools/test_shell.py
+          echo "== v3.0 新能力回归（MOBI / CSS / 扫描增强 / 分句 / 加密 / 冲突 / 铰链 / R8）=="
+          python3 tools/test_formats.py
           echo "== 签名校验 =="
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null || \
@@ -96,19 +98,26 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.0-${{ github.run_number }}
-          name: 砚读 v2.0.0 · Android 16 全屏 + 分级卡片架构重构 (build ${{ github.run_number }})
+          tag_name: v3.0.0-${{ github.run_number }}
+          name: 砚读 v3.0.0 · 未实现能力补齐 + R8 + 仪器测试 (build ${{ github.run_number }})
           body: |
-            全新独立 Kotlin + Jetpack Compose 工程。P0 主干与 P1–P5 主体能力已落地，仍有明确缺口，详见仓库 README「尚未做到」清单；本版不宣称完整。
-            本轮针对「底栏太高、没有自适应 Android 16 全屏、所有功能硬挤一屏」，先联网专项调研番茄小说 UI 与 Android 16 官方规范，再做架构级重构（报告见 docs/番茄小说UI设计专项研究.md）：
-            · 调研诚实结论：番茄本身没有卡片分组（「我的→设置」是白底通栏列表），2026 版 5–6 tab 含变现入口是反面案例。砚读只借它的「行尾三态互斥」与「面板 7 组 : 二级页 ≈ 1:2」分层规则，卡片式 IA 是自己的设计。番茄的 Android 15/16 edge-to-edge 适配无任何公开资料，标未验证，一律按官方文档实现。
-            · Android 16：compileSdk / targetSdk 升到 36；Activity 显式 setDecorFitsSystemWindows(false) + 透明系统栏 + 关闭 navigationBarContrastEnforced；XML 主题声明透明状态/导航栏；系统栏图标随深浅主题反转。targetSdk 36 起系统禁用 edge-to-edge opt-out，大屏忽略方向限制，因此布局必须自适应。
-            · insets 分工收口到 ui/shell/Insets.kt：根背景画到物理边缘、chrome 消费状态栏+左右挖孔、内容只补左右、64dp 底栏实色、手势区用 navigationBars 高度做透明占位（不再给手势栏画不透明遮罩）。底栏由 Scaffold 默认 80dp 改为 M3 Expressive 64dp flexible nav bar，4 个 tab、56×32 药丸选中态、无阴影。
-            · 分级分类卡片式「我的」：一级 tab → 5 个分区卡片（阅读外观 / 内容与书源 / 同步与备份 / 进阶能力 / 关于与诊断）→ 行项 → 二级 sheet。每条行尾只出现 开关 / 状态摘要 / 跳转箭头 三者之一。原先 SettingsScreen + AdvancedSections 把 20+ 项平铺一屏的写法已删除；Advanced 改为按 group 渲染的二级页提供者。开发态诊断（列数、守恒、版本）统一收口到「关于与诊断」，主界面不再显示。
-            · 代码架构：新增 core/（AppContainer 单一依赖容器、AppDispatchers、Safe 错误边界、DebouncedSave 防抖落盘）、ui/shell/（ReaderShell / AdaptiveNav / Insets）、ui/state/（AppState）、ui/components/（Cards 卡片组件）、ui/feature/（bookshelf / discover / stats / profile）。872 行的 Screens.kt 与 1028 行的 ReaderScreen.kt 按职责拆开，重复定义清零。
-            · 响应速度：Store 加「档案+文件名」内存快照缓存，书架每个 item 不再每次重组读磁盘；阅读配置滑杆改为内存态即时生效 + 200ms 防抖落盘 + 离开页面 flush（原先每帧写一次 JSON）；Lazy 列表稳定 key，CompositionLocal 提到父层读取。
-            · 稳定性 / 健壮性：写路径 tmp+rename 原子替换、load 返回副本防 mutate 污染、档案切换用 key 前缀隔离、网络与文件操作统一走 safe / safeLaunch 边界（不再有空 catch）、亮度/常亮/TTS 在 dispose 时恢复、字体与备份导入加异常兜底。
-            · CI 新增 tools/test_shell.py：64dp 底栏、4 tab、Android 16 insets 无重复消费、分级 IA 深度 ≥3、行尾三态互斥、性能与健壮性决策，全部 PASS；原有 490 章 × 6 环境字符守恒、8 种窗口动态布局、简繁归一化守恒继续 PASS。
+            本轮按 README「尚未做到」表逐项推进，把能在本地工程真正落地的能力做进包里；涉及私钥、模型权重、第三方账号与合规底线的仍明确列出，不假装完成。
+            · 【单本覆盖全局阅读配置】Store 增加 per-book 覆盖/清除，阅读页设置面板加「全局默认 / 仅本书」切换与「恢复继承全局」；新书天然继承全局。
+            · 【Jetpack WindowManager 真实铰链】接入 androidx.window 1.2.0，按 FoldingFeature 的 bounds / 方向 / FLAT–HALF_OPENED / 遮挡类型算真实铰链厚度与位置，替换 v2.0 的「横屏大屏留 14dp」近似；无折叠特征的设备行为不变。
+            · 【后台听书 + 耳机线控 + 逐句高亮】TtsForegroundService（前台服务 + MediaSessionCompat + 通知栏三键）、分句队列（按句末标点切句、逐句请求、逐句回调、随时打断）、听书面板实时高亮当前句与「后台播放」开关。平台 TTS 不提供音频流接口，这是分句队列而非网络流式音频，口径如实。
+            · 【MOBI / AZW / PRC（无 DRM）】纯 Kotlin PalmDB + PalmDOC LZ77 解析，含 EXTH 书名/作者、UTF-8/1252 编码、按 pagebreak/标题切章。HUFF/CDIC（KF8 常见）与任何 DRM 均显式拒绝并给出可读提示，绝不产出乱码。
+            · 【固定版式 EPUB + CSS 子集】识别 pre-paginated / page-spread / viewport，整页图片走 fx:// 图片页渲染；解析 font-size / line-height / text-align / text-indent / 左右 margin / color 六类声明，映射为单本排版覆盖，用户可在阅读页改回。明确不是 Readium 级 CSS 引擎。
+            · 【扫描 PDF / 图片页增强】自动裁白边、灰度化、直方图对比度拉伸、页面旋转、双页拼接，全部纯位图处理；不含版面分析与 OCR（需模型），README 仍列为缺口。
+            · 【流式 AI 输出】CompanionClient.chatStream 支持 OpenAI 兼容 SSE（data: delta / [DONE]），伴读面板「流式」按钮逐字显示；非流式端点自动兜底为一次性返回。
+            · 【加密备份】PBKDF2-HMAC-SHA256 12 万轮 + AES-256-GCM 认证加密的导出/导入；口令不落盘不上传。这是备份文件口令加密，不是同步链路端到端加密。
+            · 【冲突可视化裁决】SyncEngine 合并时把「冲突双留」记录落盘，「我的 → 同步与备份 → 冲突记录」逐条显示本地/远端章与偏移，用户选 保留本地 / 采用远端 / 双留。
+            · 【自定义配色编辑器】ThemeStore 支持自定义主色/背景/墨色/深浅并落盘恢复，色板为砚读自定值，不复制任何商业外观。
+            · 【R8 混淆 + Android 仪器测试】release 开启 minify + shrinkResources，proguard-rules.pro 显式保留 Rhino / Compose / OkHttp / 模型类反射路径；新增 androidTest（Compose UI + Store 单本覆盖 + 冲突裁决 + 原子写重载），CI 用 assembleDebugAndroidTest 编译验证，真机执行需 Firebase Test Lab 或本地设备。
+            · CI 新增 tools/test_formats.py：MOBI LZ77 算法等价、CSS 映射、扫描增强决策、分句队列、加密信封、冲突三态、铰链换算、R8 keep 契约，全部 PASS；原有字符守恒 / 动态布局 / Shell 回归继续 PASS。
+
+            历史：
+            · v2.0.0 Android 16 全屏 + 分级卡片架构重构（64dp 底栏、insets 分工、Store 快照缓存、配置防抖、错误边界）。
+            · v1.5.0 主流阅读器布局与设置对标；v1.4.0 动态适配与动效；v1.3.0 TextMeasurer 同引擎分页。
             合规：只借鉴信息架构与交互范式，不移植 GPL/AGPL 代码、不复制美术资产与 Logo、不预置书源与内容、不预置非自由字体。
             应用不预置任何书源与小说内容。
           files: |

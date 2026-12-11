@@ -76,6 +76,7 @@ object SyncEngine {
                     } else emptyList()
                     val result = merge(store.allProgress(), remote)
                     store.saveAllProgress(result.merged)
+                    ConflictResolver.record(store, result.conflicts)
                     pulled = result.remoteNewer
                     mergedCount += result.conflicts.size
                 } catch (e: Exception) { }

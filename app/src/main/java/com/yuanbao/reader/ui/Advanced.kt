@@ -6,19 +6,26 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yuanbao.reader.ai.CompanionClient
 import com.yuanbao.reader.ai.CompanionSettings
 import com.yuanbao.reader.cache.CacheManager
+import com.yuanbao.reader.core.BackupCrypto
 import com.yuanbao.reader.core.safe
 import com.yuanbao.reader.core.safeLaunch
 import com.yuanbao.reader.core.safeRun
+import com.yuanbao.reader.sync.ConflictResolver
+import com.yuanbao.reader.sync.Resolution
 import com.yuanbao.reader.reader.Exporter
 import com.yuanbao.reader.reader.Prefetcher
 import com.yuanbao.reader.rss.RssFeed
@@ -297,6 +304,178 @@ fun AdvancedSections(
             }
         }
 
+        // —— v3.0 补上的能力：扫描件增强 ——
+        if (inGroup(group, "scan")) {
+            SectionCard("扫描件增强 · PDF / 图片页") {
+                val o = remember(tick) { store.raw("pdf.json") }
+                var crop by remember(tick) { mutableStateOf(o.optBoolean("autoCrop", false)) }
+                var gray by remember(tick) { mutableStateOf(o.optBoolean("grayscale", false)) }
+                var contrast by remember(tick) { mutableStateOf(o.optBoolean("contrast", false)) }
+                var spread by remember(tick) { mutableStateOf(o.optBoolean("spread", false)) }
+                var rotate by remember(tick) { mutableStateOf(o.optInt("rotateDeg", 0)) }
+                fun persist() {
+                    store.saveRaw("pdf.json", JSONObject().apply {
+                        put("autoCrop", crop); put("grayscale", gray)
+                        put("contrast", contrast); put("spread", spread)
+                        put("rotateDeg", rotate)
+                    })
+                    tick++
+                }
+                SettingSwitch("自动裁白边", crop) { crop = it; persist() }
+                SettingSwitch("灰度化", gray) { gray = it; persist() }
+                SettingSwitch("对比度拉伸", contrast) { contrast = it; persist() }
+                SettingSwitch("双页拼接（跨页扫描）", spread) { spread = it; persist() }
+                Text("页面旋转", fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0, 90, 180, 270).forEach { deg ->
+                        FilterChip(selected = rotate == deg,
+                            onClick = { rotate = deg; persist() },
+                            label = { Text("$deg°", fontSize = 11.sp) })
+                    }
+                }
+                Text("纯位图处理，不含版面分析与 OCR 文字识别：无法识别扫描件里的文字，"
+                    + "也无法判断哪块是标题或表格。这两项需要文档布局模型与识别模型，"
+                    + "当前工程未内置，README 里仍列为缺口。",
+                    fontSize = 11.sp, lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        // —— 加密备份（本地口令加密，不是端到端同步加密）——
+        if (inGroup(group, "backup")) {
+            SectionCard("加密备份 · AES-256-GCM") {
+                var pwd by remember { mutableStateOf("") }
+                val encOut = rememberLauncherForActivityResult(
+                    ActivityResultContracts.CreateDocument("application/octet-stream")
+                ) { uri: Uri? ->
+                    uri ?: return@rememberLauncherForActivityResult
+                    if (pwd.isBlank()) { state.message = "请先填写备份口令"; return@rememberLauncherForActivityResult }
+                    val ok = safe("EncryptBackup", false) {
+                        val enc = BackupCrypto.encrypt(
+                            store.exportBackup().toString(), pwd.toCharArray())
+                        writeUri(ctx, uri, enc)
+                        true
+                    }
+                    state.message = if (ok) "加密备份已导出" else "加密失败，请检查口令"
+                }
+                val encIn = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument()
+                ) { uri: Uri? ->
+                    uri ?: return@rememberLauncherForActivityResult
+                    if (pwd.isBlank()) { state.message = "请先填写备份口令"; return@rememberLauncherForActivityResult }
+                    val text = safe("ReadEnc", "") {
+                        ctx.contentResolver.openInputStream(uri)?.use {
+                            it.readBytes().toString(Charsets.UTF_8)
+                        } ?: ""
+                    }
+                    val n = safe("DecryptBackup", 0) {
+                        val plain = BackupCrypto.decrypt(text, pwd.toCharArray())
+                        store.importBackup(JSONObject(plain))
+                    }
+                    state.refresh()
+                    state.message = if (n > 0) "已解密恢复 $n 份数据文件"
+                    else "解密失败：口令错误或文件损坏"
+                }
+                OutlinedTextField(
+                    value = pwd, onValueChange = { pwd = it },
+                    label = { Text("备份口令（不落盘、不上传）") },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = { encOut.launch("yandu-secure.json") }) {
+                        Text("导出加密备份", fontSize = 11.sp)
+                    }
+                    Button(onClick = { encIn.launch(arrayOf("application/json", "*/*")) }) {
+                        Text("导入解密恢复", fontSize = 11.sp)
+                    }
+                }
+                Text("PBKDF2-HMAC-SHA256 12 万轮派生密钥 + AES-256-GCM 认证加密。"
+                    + "口令不写入任何文件；口令丢失无法找回。这是备份文件加密，"
+                    + "不是同步链路的端到端加密。",
+                    fontSize = 11.sp, lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        // —— 同步冲突可视化裁决 ——
+        if (inGroup(group, "sync", "backup")) {
+            SectionCard("同步冲突 · 逐条裁决") {
+                val list = remember(tick) { ConflictResolver.list(store) }
+                if (list.isEmpty()) {
+                    Text("暂无冲突。逻辑时钟无法裁决时会自动「冲突双留」并出现在这里。",
+                        fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else list.forEach { c ->
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        )
+                    ) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text("bookId ${c.bookId.take(20)}",
+                                fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            Spacer(Modifier.height(4.dp))
+                            Text("本地：第 ${c.local.chapterIndex + 1} 章 · 偏移 ${c.local.offset} · v${c.local.version}",
+                                fontSize = 11.sp)
+                            Text("远端：第 ${c.remote.chapterIndex + 1} 章 · 偏移 ${c.remote.offset} · v${c.remote.version}",
+                                fontSize = 11.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TextButton(onClick = {
+                                    ConflictResolver.resolve(store, c, Resolution.KEEP_LOCAL); tick++
+                                    state.message = "已保留本地进度"
+                                }) { Text("保留本地", fontSize = 10.sp) }
+                                TextButton(onClick = {
+                                    ConflictResolver.resolve(store, c, Resolution.TAKE_REMOTE); tick++
+                                    state.message = "已采用远端进度"
+                                }) { Text("采用远端", fontSize = 10.sp) }
+                                TextButton(onClick = {
+                                    ConflictResolver.resolve(store, c, Resolution.KEEP_BOTH); tick++
+                                    state.message = "已双留（远端存为影子记录）"
+                                }) { Text("双留", fontSize = 10.sp) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+
+        // —— 自定义配色编辑器 ——
+        if (inGroup(group, "appearance")) {
+            SectionCard("自定义配色编辑器") {
+                var name by remember { mutableStateOf(ThemeStore.custom(store)?.name ?: "我的宣纸") }
+                var pi by remember { mutableStateOf(0) }
+                var bi by remember { mutableStateOf(4) }
+                var ii by remember { mutableStateOf(10) }
+                var dark by remember { mutableStateOf(false) }
+                val sw = ThemeStore.swatches
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it },
+                    label = { Text("方案名") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                ColorRow("主色", pi) { pi = it }
+                ColorRow("背景", bi) { bi = it }
+                ColorRow("正文墨色", ii) { ii = it }
+                SettingSwitch("深色方案", dark) { dark = it }
+                Button(onClick = {
+                    ThemeStore.saveCustom(store, name, sw[pi].second,
+                        sw[bi].second, sw[bi].second, sw[ii].second, dark)
+                    onAppearanceChanged(); tick++
+                    state.message = "已应用「$name」自定义配色"
+                }) { Text("保存并应用") }
+                ThemeStore.custom(store)?.let {
+                    TextButton(onClick = {
+                        ThemeStore.save(store, "paper"); onAppearanceChanged(); tick++
+                    }) { Text("恢复内置主题", fontSize = 11.sp) }
+                }
+                Text("色值为砚读自定色板，不来自任何商业 App；仅存本机，不联网。",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
         if (inGroup(group, "about", "appearance")) {
             SectionCard("无障碍与体验") {
                 var a by remember(tick) { mutableStateOf(A11y.load(store)) }
@@ -319,6 +498,21 @@ fun AdvancedSections(
                 Text("字号同时受阅读页排版滑块与系统字体设置影响。", fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+}
+
+/** 自定义配色的一行色板选择器（小集合用 Row 而不是 LazyRow，避免虚拟化开销）。 */
+@Composable
+private fun ColorRow(label: String, sel: Int, onPick: (Int) -> Unit) {
+    Text(label, fontSize = 12.sp)
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        ThemeStore.swatches.forEachIndexed { idx, (n, _) ->
+            FilterChip(selected = sel == idx, onClick = { onPick(idx) },
+                label = { Text(n, fontSize = 10.sp) })
         }
     }
 }

@@ -134,7 +134,29 @@ class Store(private val ctx: Context) {
         putAll("chapters_$bookId.json", v) { it.toJson() }
 
     fun readConfig(): ReadConfig = ReadConfig.from(load("readconfig.json"))
+
     fun saveReadConfig(c: ReadConfig) = save("readconfig.json", c.toJson())
+
+    // —— 单本覆盖全局阅读配置（v3.0）——
+    private fun bookConfigName(bookId: String) = "readconfig_$bookId.json"
+
+    fun hasBookConfig(bookId: String): Boolean =
+        snapshot.containsKey(key(bookConfigName(bookId))) ||
+            File(dir, bookConfigName(bookId)).exists()
+
+    /** 无单本覆盖时回退到全局默认；新书天然继承全局配置。 */
+    fun readConfig(bookId: String?): ReadConfig =
+        if (bookId == null || !hasBookConfig(bookId)) readConfig()
+        else ReadConfig.from(load(bookConfigName(bookId)))
+
+    fun saveBookConfig(bookId: String, c: ReadConfig) =
+        save(bookConfigName(bookId), c.toJson())
+
+    /** 清除覆盖，恢复继承全局；删除文件的同时失效快照。 */
+    fun clearBookConfig(bookId: String) = synchronized(lock) {
+        File(dir, bookConfigName(bookId)).delete()
+        snapshot.remove(key(bookConfigName(bookId)))
+    }
 
     fun stats(): ReadStats = ReadStats.from(load("stats.json"))
     fun saveStats(s: ReadStats) = save("stats.json", s.toJson())

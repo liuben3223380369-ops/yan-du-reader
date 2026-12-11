@@ -100,6 +100,7 @@ private fun MainShell(
 ) {
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val hinge by rememberHingeInfo()
     LaunchedEffect(state.message) {
         val msg = state.message ?: return@LaunchedEffect
         snack.currentSnackbarData?.dismiss()
@@ -111,7 +112,7 @@ private fun MainShell(
         Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        val spec = rememberLayoutSpec(maxWidth, maxHeight, reduceMotion)
+        val spec = rememberLayoutSpec(maxWidth, maxHeight, reduceMotion, hinge)
         val title = when (screen) {
             Screen.Bookshelf -> "书架"
             Screen.Discover -> "分类"
@@ -160,7 +161,12 @@ private fun MainShell(
                         Modifier.width(1.dp).fillMaxHeight()
                             .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     )
-                    Column(Modifier.weight(1f)) {
+                    Column(
+                        Modifier.weight(1f)
+                            // 真实竖向铰链：主内容右侧让出铰链厚度，避免文字压在中缝上
+                            .padding(end = if (spec.hingePresent && spec.hingeVertical)
+                                spec.hingeDp.dp else 0.dp)
+                    ) {
                         topBar()
                         Row(Modifier.weight(1f)) {
                             Box(Modifier.weight(1f)) { ScreenSwitch(screen, reduceMotion, body) }

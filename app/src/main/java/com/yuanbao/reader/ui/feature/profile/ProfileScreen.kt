@@ -38,6 +38,7 @@ enum class ProfilePage(val title: String, val group: String) {
     Content("本地导入", "content"),
     Sources("书源管理", "sources"),
     Cache("离线与缓存", "cache"),
+    Scan("扫描件增强", "scan"),
     Sync("同步目标", "sync"),
     Backup("备份与迁移", "backup"),
     Advanced("进阶能力", "advanced"),
@@ -97,14 +98,22 @@ fun ProfileScreen(
                 ProfileRow("离线与缓存", "$bookCount 册在架", RowTail.Chevron) {
                     page = ProfilePage.Cache
                 }
+                ProfileRow("扫描件增强", "裁白边 / 对比度 / 旋转 / 双页", RowTail.Chevron) {
+                    page = ProfilePage.Scan
+                }
             }
         }
 
         item {
             CategoryCard("同步与备份", "WebDAV / OPDS / Kavita / Komga / Calibre-Web") {
+                val conflicts = remember(tick) {
+                    com.yuanbao.reader.sync.ConflictResolver.count(state.store)
+                }
                 ProfileRow("同步目标", "$targetCount 个已配置", RowTail.Chevron) {
                     page = ProfilePage.Sync
                 }
+                ProfileRow("冲突记录", if (conflicts > 0) "$conflicts 条待裁决" else "无冲突",
+                    RowTail.Chevron) { page = ProfilePage.Sync }
                 ProfileRow("整库备份与迁移", "书架 / 书源 / 笔记 / 进度", RowTail.Chevron) {
                     page = ProfilePage.Backup
                 }
@@ -127,7 +136,7 @@ fun ProfileScreen(
 
         item {
             CategoryCard("关于与诊断", "开发态信息统一收口，不再出现在主界面") {
-                ProfileRow("版本", "砚读 2.0.0 · API 36", RowTail.Summary)
+                ProfileRow("版本", "砚读 3.0.0 · API 36", RowTail.Summary)
                 ProfileRow("排版守恒诊断", "TextMeasurer 同引擎 · 严格连续切片", RowTail.Chevron) {
                     page = ProfilePage.About
                 }
@@ -304,7 +313,7 @@ private fun SourceSection(ctx: Context, state: ReaderState) {
 @Composable
 private fun AboutSection() {
     SectionCard("版本与合规") {
-        ProfileRow("版本", "砚读 2.0.0 / versionCode 9", RowTail.Summary)
+        ProfileRow("版本", "砚读 3.0.0 / versionCode 10", RowTail.Summary)
         ProfileRow("目标平台", "Android 16 · API 36 · edge-to-edge", RowTail.Summary)
         ProfileRow("签名", "演示私钥 · 未混淆 · 不可直接上架", RowTail.Summary)
         Text("只借鉴主流阅读器的信息架构与交互范式，不移植 GPL/AGPL 代码、"

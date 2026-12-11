@@ -26,7 +26,8 @@ class BookImporter(private val ctx: Context, private val store: Store) {
     fun import(uri: Uri, displayName: String): ImportResult {
         val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IllegalStateException("无法读取文件")
-        val head = bytes.copyOfRange(0, minOf(8, bytes.size))
+        // 取 80 字节：PalmDB 的 type/creator 位于 offset 60/64
+        val head = bytes.copyOfRange(0, minOf(80, bytes.size))
         val format = FormatDetector.of(displayName.ifBlank { uri.lastPathSegment ?: "" }, head)
         val id = UUID.randomUUID().toString()
         val ext = FormatDetector.extension(format)
@@ -37,6 +38,7 @@ class BookImporter(private val ctx: Context, private val store: Store) {
             Format.EPUB -> importEpub(file, id, displayName)
             Format.PDF -> importPdf(file, id, displayName)
             Format.CBZ -> importCbz(file, id, displayName)
+            Format.MOBI -> importMobi(file, id, displayName)
             else -> importText(file, bytes, id, displayName)
         }
     }
@@ -67,20 +69,32 @@ class BookImporter(private val ctx: Context, private val store: Store) {
         val media = File(mediaRoot, id)
         val epub = EpubParser.parse(file, media)
         val chapters = epub.chapters
+        val format = if (epub.fixedLayout) "epub-fx" else "epub"
         val book = Book(
             id = id, name = epub.title.ifBlank { nameOf(dn, file.nameWithoutExtension) },
             author = epub.author.ifBlank { "未知" }, cover = epub.coverPath ?: "",
             origin = "local", chapterCount = chapters.size,
-            format = "epub", filePath = file.absolutePath
+            format = format, filePath = file.absolutePath
         )
+        // CSS 子集映射为「单本排版覆盖」，不污染全局默认；用户可在阅读页改回
+        if (epub.styleHint != null && !epub.styleHint.isEmpty()) {
+            store.saveBookConfig(id, EpubStyleHint.apply(store.readConfig(), epub.styleHint))
+        }
         val list = store.books().toMutableList()
         list.add(book); store.saveBooks(list)
         store.saveChapters(id, chapters.mapIndexed { i, c ->
-            Chapter(id, i, c.title, "epub://$id/$i", Codec.fingerprint(c.title))
+            val url = if (c.fixedPage != null) "fx://${c.fixedPage}" else "epub://$id/$i"
+            Chapter(id, i, c.title, url, Codec.fingerprint(c.title))
         })
         cache.putBatch(id, chapters.mapIndexed { i, c -> i to c.text })
         val imgCount = chapters.sumOf { it.images.size }
-        return ImportResult(book, "已导入 EPUB《${book.name}》，${chapters.size} 章 / $imgCount 幅插图")
+        val suffix = when {
+            epub.fixedLayout -> " · 固定版式整页渲染"
+            epub.styleHint != null -> " · 已套用 CSS 排版建议"
+            else -> ""
+        }
+        return ImportResult(book,
+            "已导入 EPUB《${book.name}》，${chapters.size} 章 / $imgCount 幅插图$suffix")
     }
 
     private fun importPdf(file: File, id: String, dn: String): ImportResult {
@@ -114,6 +128,23 @@ class BookImporter(private val ctx: Context, private val store: Store) {
             Chapter(id, i, "第 ${i + 1} 页", "cbz://$id/$i", "cbz-$i")
         })
         return ImportResult(book, "已导入漫画《${book.name}》，共 $count 页")
+    }
+
+    private fun importMobi(file: File, id: String, dn: String): ImportResult {
+        val mobi = MobiParser.parse(file)   // DRM / HUFF 会抛可读异常，由上层转成用户消息
+        val book = Book(
+            id = id, name = mobi.title.ifBlank { nameOf(dn, file.nameWithoutExtension) },
+            author = mobi.author, origin = "local", chapterCount = mobi.chapters.size,
+            format = "mobi", filePath = file.absolutePath
+        )
+        val list = store.books().toMutableList()
+        list.add(book); store.saveBooks(list)
+        store.saveChapters(id, mobi.chapters.mapIndexed { i, (title, _) ->
+            Chapter(id, i, title, "mobi://$id/$i", Codec.fingerprint(title))
+        })
+        cache.putBatch(id, mobi.chapters.mapIndexed { i, (_, body) -> i to body })
+        return ImportResult(book,
+            "已导入 MOBI《${book.name}》，${mobi.chapters.size} 章 · ${mobi.encoding}${mobi.warning?.let { " · $it" } ?: ""}")
     }
 
     fun mediaDir(bookId: String) = File(mediaRoot, bookId)

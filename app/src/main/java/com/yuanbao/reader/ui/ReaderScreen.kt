@@ -61,11 +61,17 @@ fun ReaderScreen(
     volumeTurn: Int = 0
 ) {
     val ctx = LocalContext.current
-    // 拖动滑杆时内存态立即生效，磁盘写入合并到静默期
-    val writeConfig = rememberConfigWriter(state.store)
+    // 单本覆盖：true 时所有排版改动只写这本书，false 时写全局默认
+    var perBook by remember(book.id) {
+        mutableStateOf(state.store.hasBookConfig(book.id))
+    }
+    // 拖动滑杆时内存态立即生效，磁盘写入合并到静默期；目标动态读取，切换不重建 writer
+    val writeConfig = rememberConfigWriter(state.store) {
+        if (perBook) book.id else null
+    }
     val scope = rememberCoroutineScope()
     val cache = remember { CacheManager(ctx) }
-    var cfg by remember { mutableStateOf(state.store.readConfig()) }
+    var cfg by remember(book.id) { mutableStateOf(state.store.readConfig(book.id)) }
     var chapterIndex by remember { mutableStateOf(state.store.progress(book.id).chapterIndex) }
     var pageIndex by remember { mutableStateOf(0) }
     var contentText by remember { mutableStateOf("") }
@@ -90,9 +96,9 @@ fun ReaderScreen(
     var stylePage by remember { mutableStateOf("main") }   // main | more | font | spacing
     val chapters = remember(book.id) { state.store.chapters(book.id) }
     val startMs = remember { System.currentTimeMillis() }
-    val isMedia = book.format == "pdf" || book.format == "cbz"
+    val isMedia = book.format == "pdf" || book.format == "cbz" || book.format == "epub-fx"
     val windowClass = Adaptive.current()
-    val mediaBitmap by rememberMediaBitmap(book, chapterIndex)
+    val mediaBitmap by rememberMediaBitmap(book, chapterIndex, chapters)
 
     DisposableEffect(book.id) {
         onDispose {
@@ -111,7 +117,8 @@ fun ReaderScreen(
             val ch = chapters.getOrNull(chapterIndex)
             val text = if (ch == null) ""
             else if (ch.url.startsWith("local://") || ch.url.startsWith("epub://") ||
-                ch.url.startsWith("pdf://") || ch.url.startsWith("cbz://")) ""
+                ch.url.startsWith("pdf://") || ch.url.startsWith("cbz://") ||
+                ch.url.startsWith("mobi://") || ch.url.startsWith("fx://")) ""
             else try {
                 state.engine.content(ch, state.store.sources().firstOrNull { it.id == book.sourceId }, state.rules)
             } catch (e: Exception) { "" }
@@ -599,7 +606,32 @@ fun ReaderScreen(
                     )
                     TextButton(onClick = { showSettings = false }) { Text("完成", fontSize = 12.sp) }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(4.dp))
+                // 写入目标：全局默认（新书继承） / 仅本书（覆盖，不污染其它书）
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("应用到", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(8.dp))
+                    FilterChip(selected = !perBook, onClick = {
+                        perBook = false
+                        cfg = state.store.readConfig()
+                        state.message = "之后的改动写入全局默认"
+                    }, label = { Text("全局默认", fontSize = 11.sp) })
+                    Spacer(Modifier.width(6.dp))
+                    FilterChip(selected = perBook, onClick = {
+                        perBook = true
+                        state.message = "之后的改动仅对《${book.name}》生效"
+                    }, label = { Text("仅本书", fontSize = 11.sp) })
+                }
+                if (perBook && state.store.hasBookConfig(book.id)) {
+                    TextButton(onClick = {
+                        state.store.clearBookConfig(book.id)
+                        perBook = false
+                        cfg = state.store.readConfig()
+                        state.message = "已清除单本覆盖，恢复继承全局默认"
+                    }) { Text("恢复继承全局默认", fontSize = 11.sp) }
+                }
+                Spacer(Modifier.height(6.dp))
 
                 when (stylePage) {
                     "spacing" -> {

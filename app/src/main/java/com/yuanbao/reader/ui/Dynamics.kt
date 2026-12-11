@@ -56,11 +56,23 @@ data class LayoutSpec(
     val hingeDp: Int,
     val fontScale: Float,
     val density: Float,
-    val reduceMotion: Boolean
+    val reduceMotion: Boolean,
+    // WindowManager 真实铰链（v3.0）；普通手机为 false，行为与之前一致
+    val hingePresent: Boolean = false,
+    val hingeVertical: Boolean = true,
+    val hingeHalfOpened: Boolean = false,
+    val hingeLeftDp: Int = 0,
+    val hingeTopDp: Int = 0,
+    val hingeOccluding: Boolean = false
 )
 
 @Composable
-fun rememberLayoutSpec(maxWidth: Dp, maxHeight: Dp, reduceMotion: Boolean): LayoutSpec {
+fun rememberLayoutSpec(
+    maxWidth: Dp,
+    maxHeight: Dp,
+    reduceMotion: Boolean,
+    hinge: HingeInfo = HingeInfo()
+): LayoutSpec {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current.density
     val w = maxWidth.value.toInt().coerceAtLeast(1)
@@ -77,9 +89,14 @@ fun rememberLayoutSpec(maxWidth: Dp, maxHeight: Dp, reduceMotion: Boolean): Layo
         WindowClass.Expanded -> 7
     }
     val nav = if (w >= 600 && (h < 720 || w >= 840)) NavStyle.Rail else NavStyle.Bottom
+    val realHinge = hinge.present
+    // 真实铰链优先；无 WindowManager 特征时才退回旧的横屏近似
+    val hingeDp = if (realHinge) hinge.thicknessDp(density)
+    else if (landscape && w >= 840) 14 else 0
     return LayoutSpec(
         widthDp = w, heightDp = h, cls = cls, landscape = landscape,
-        navStyle = nav, twoPane = w >= 840,
+        navStyle = nav,
+        twoPane = w >= 840 || (realHinge && hinge.separating),
         gridColumns = columns,
         coverHeightDp = (w.toFloat() / columns * 1.34f).coerceIn(118f, 214f),
         horizontalMarginDp = when (cls) {
@@ -88,11 +105,16 @@ fun rememberLayoutSpec(maxWidth: Dp, maxHeight: Dp, reduceMotion: Boolean): Layo
             WindowClass.Expanded -> 32
         },
         contentMaxWidthDp = if (w >= 840) 760 else 600,
-        // 折叠屏展开态近似铰链避让（未接入 WindowManager，按横屏大屏留中缝）
-        hingeDp = if (landscape && w >= 840) 14 else 0,
+        hingeDp = hingeDp,
         fontScale = configuration.fontScale,
         density = density,
-        reduceMotion = reduceMotion
+        reduceMotion = reduceMotion,
+        hingePresent = realHinge,
+        hingeVertical = hinge.vertical,
+        hingeHalfOpened = hinge.halfOpened,
+        hingeLeftDp = hinge.leftDp(density),
+        hingeTopDp = hinge.topDp(density),
+        hingeOccluding = hinge.occluding
     )
 }
 

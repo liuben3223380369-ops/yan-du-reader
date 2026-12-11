@@ -13,8 +13,8 @@ android {
         applicationId = "com.yuanbao.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "2.0.0"
+        versionCode = 10
+        versionName = "3.0.0"
     }
 
     signingConfigs {
@@ -46,8 +46,13 @@ android {
     buildTypes {
         debug { isMinifyEnabled = false }
         release {
-            // 关闭整包混淆以保证 Rhino / Compose 反射路径稳定；发布包用独立签名。
-            isMinifyEnabled = false
+            // v3.0 起开启 R8；proguard-rules.pro 显式保留 Rhino / Compose / OkHttp 反射路径。
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             signingConfig = signingConfigs.getByName("appRelease")
         }
     }
@@ -59,6 +64,11 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.8.2")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
+    // 折叠屏真实铰链姿态（FoldingFeature），替代宽度阈值近似
+    implementation("androidx.window:window:1.2.0")
+    implementation("androidx.window:window-core:1.2.0")
+    // 后台听书的媒体会话与耳机线控
+    implementation("androidx.media:media:1.7.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.foundation:foundation")
@@ -69,4 +79,10 @@ dependencies {
     // 完整 JS 沙箱：纯 Java、无 native，MPL-2.0（仅依赖调用，不修改其源码）
     implementation("org.mozilla:rhino:1.7.14")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    // Android 仪器测试（CI 编译验证，真机执行需 Firebase Test Lab 或本地设备）
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.1.5")
+    androidTestImplementation("androidx.test:runner:1.5.2")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

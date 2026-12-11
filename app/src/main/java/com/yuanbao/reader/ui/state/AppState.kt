@@ -55,9 +55,11 @@ class ReaderState(val store: Store, val engine: SourceEngine) {
     }
 
     fun importLocal(ctx: Context, uri: Uri) {
-        message = safe("ImportLocal", "导入失败：无法读取该文件") {
+        message = try {
             val dn = uri.lastPathSegment?.substringAfterLast('/') ?: "本地书籍"
             com.yuanbao.reader.format.BookImporter(ctx, store).import(uri, dn).message
+        } catch (e: Exception) {
+            "导入失败：${e.message ?: "无法读取该文件"}"
         }
     }
 

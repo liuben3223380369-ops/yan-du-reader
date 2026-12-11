@@ -10,12 +10,21 @@ import java.util.Collections
 import java.util.zip.ZipFile
 import javax.xml.parsers.DocumentBuilderFactory
 
-data class EpubChapter(val title: String, val text: String, val images: List<String>)
+data class EpubChapter(
+    val title: String,
+    val text: String,
+    val images: List<String>,
+    /** 固定版式页：整页图片的本地路径；null 表示可重排文本。 */
+    val fixedPage: String? = null
+)
 data class EpubBook(
     val title: String,
     val author: String,
     val coverPath: String?,
-    val chapters: List<EpubChapter>
+    val chapters: List<EpubChapter>,
+    val fixedLayout: Boolean = false,
+    /** 从 CSS 子集解析出的单本排版建议，导入时写为单本覆盖。 */
+    val styleHint: EpubStyleHint? = null
 )
 
 /** EPUB 2/3 解析：container.xml → OPF manifest/spine → NCX/NAV 目录 → XHTML 正文与插图。 */
@@ -97,8 +106,13 @@ object EpubParser {
 
             val coverPath = extractCover(z, opf, opfDir, manifest, mediaDir)
 
+            val firstXhtml = spine.firstOrNull()?.let { manifest[it]?.first }
+                ?.let { read(z, resolve(opfDir, it)) } ?: ""
+            val fixedLayout = EpubCss.isFixedLayout(opf, firstXhtml)
+
             val chapters = mutableListOf<EpubChapter>()
             val usedHref = HashSet<String>()
+            var bookHint: EpubStyleHint? = null
             spine.forEachIndexed { idx, id ->
                 val href = manifest[id]?.first ?: return@forEachIndexed
                 val clean = normalizeHref(href)
@@ -107,8 +121,13 @@ object EpubParser {
                 val raw = read(z, full) ?: return@forEachIndexed
                 val tocTitle = tocTitles[clean] ?: tocTitles[href]
                     ?: headingOf(raw) ?: "第 ${idx + 1} 节"
+                // CSS 子集：内联 <style> + 外链 stylesheet + 行内 style
+                val css = EpubCss.collect(raw, full) { path -> read(z, path) }
+                val hint = EpubCss.parse(css)
+                if (bookHint == null && !hint.isEmpty()) bookHint = hint
                 val (text, images) = xhtmlToText(raw, full, z, mediaDir)
-                chapters.add(EpubChapter(tocTitle, text, images))
+                val page = if (fixedLayout) images.firstOrNull() else null
+                chapters.add(EpubChapter(tocTitle, text, images, page))
             }
             if (chapters.isEmpty()) {
                 // 没有 spine 时兜底：按文件名排序遍历所有 xhtml/html
@@ -121,7 +140,7 @@ object EpubParser {
                         chapters.add(EpubChapter(headingOf(raw) ?: "第 ${idx + 1} 节", text, images))
                     }
             }
-            EpubBook(title, author, coverPath, chapters)
+            EpubBook(title, author, coverPath, chapters, fixedLayout, bookHint)
         }
     }
 

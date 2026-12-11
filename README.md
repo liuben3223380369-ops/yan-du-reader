@@ -2,7 +2,40 @@
 
 全新独立的 Android 阅读器工程，Kotlin + Jetpack Compose，从零实现，不复制任何 GPL / AGPL 项目源码。
 
-**当前版本 v2.0.0 / versionCode 9**：P0 主干 + P1–P5 **主体**能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + 动态适配与动效 + 主流阅读器布局对标 + **Android 16 全屏 + 分级卡片架构重构**，CI 同时产出 debug 与独立签名的 release 双包。
+**当前版本 v3.0.0 / versionCode 10**：P0 主干 + P1–P5 **主体**能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + **未实现能力补齐（MOBI / 固定版式 EPUB / 扫描增强 / 后台听书 / 流式 AI / 加密备份 / 冲突裁决 / 真实铰链 / R8 / 仪器测试）**，CI 同时产出 debug 与独立签名的 release 双包。
+
+## v3.0.0 · 把「尚未做到」表里能落地的逐项做掉
+
+按上一版 README 的缺口表逐条推进。**能在本地工程真正实现并验证的 9 项已进包**；涉及私钥、模型权重、第三方账号与合规底线的仍明确列为缺口，不假装完成。
+
+### 已补齐
+
+| 项 | 实现 | 口径 |
+|---|---|---|
+| 单本覆盖全局阅读配置 | `Store.saveBookConfig / clearBookConfig / readConfig(bookId)`；阅读页「全局默认 / 仅本书」切换 + 恢复继承 | 新书天然继承全局；CSS 导入建议也写入单本覆盖，不污染全局 |
+| WindowManager 真实铰链 | `ui/shell/HingeTracker.kt`，读 `FoldingFeature` 的 bounds / 方向 / FLAT–HALF_OPENED / 遮挡类型 | 替换 v2.0「横屏大屏留 14dp」近似；无折叠特征的设备行为不变 |
+| 后台听书 + 线控 + 逐句高亮 | `TtsForegroundService`（前台服务 + MediaSessionCompat + 通知栏三键）、分句队列、听书面板实时高亮 | **平台 TTS 不提供音频流接口**，这是分句队列而非网络流式音频 |
+| MOBI / AZW / PRC（无 DRM） | `format/MobiBook.kt`：PalmDB + PalmDOC LZ77、EXTH 元数据、UTF-8/1252、按 pagebreak/标题切章 | **HUFF/CDIC 与任何 DRM 显式拒绝**并给出可读提示，绝不产出乱码 |
+| 固定版式 EPUB + CSS 子集 | 识别 `pre-paginated` / `page-spread` / `viewport`，整页图片走 `fx://` 渲染；解析 6 类声明映射为单本覆盖 | **不是 Readium 级 CSS 引擎**：不处理 @font-face、浮动、多栏、媒体查询 |
+| 扫描 PDF / 图片页增强 | `format/PdfEnhancer.kt`：裁白边、灰度、直方图对比度拉伸、旋转、双页拼接 | 纯位图处理，**不含版面分析与 OCR** |
+| 流式 AI 输出 | `CompanionClient.chatStream`：SSE `data: delta` / `[DONE]`，伴读面板「流式」逐字显示 | 非流式端点自动兜底为一次性返回；仍需用户自带端点 |
+| 加密备份 | `core/BackupCrypto.kt`：PBKDF2-HMAC-SHA256 12 万轮 + AES-256-GCM | **备份文件口令加密**，不是同步链路端到端加密；口令不落盘不上传 |
+| 冲突可视化裁决 + 自定义配色 | `sync/ConflictResolver.kt` 落盘冲突，二级页逐条选 保留本地 / 采用远端 / 双留；`ThemeStore.saveCustom` 落盘恢复 | 色板为砚读自定值，不复制商业外观 |
+| R8 + 仪器测试 | release 开 `minifyEnabled` + `shrinkResources`，`proguard-rules.pro` 保留 Rhino / Compose / OkHttp / 模型类；`androidTest` 4 个用例 | CI 用 `assembleDebugAndroidTest` **编译验证**，真机执行需 Firebase Test Lab 或本地设备 |
+
+### 验证
+
+`tools/test_formats.py`（新增）：PalmDOC LZ77 算法等价（含 back-reference 编码）、CSS 映射、扫描增强算子、分句队列、加密信封字段、冲突三态、铰链厚度换算、R8 keep 契约、单本覆盖静态检查。加上原有 490 章 × 6 环境严格连续切片守恒、8 种窗口动态布局、简繁归一化、Shell / 分级 IA 回归，本机与 CI 全部 PASS。
+
+### 仍未做到的，为什么
+
+- **DRM 解密**：需要内容授权与密钥体系，不提供，也不会假装支持。
+- **HUFF/CDIC（AZW3 常见压缩）**： PalmDB 的另一套字典压缩，本次只做了 PalmDOC LZ77；遇到即明确报错，建议转成 EPUB。
+- **Readium 级完整 CSS / OCR / 版面分析 / 内置 AI 模型**：都需要引入大型引擎或模型权重，不是本地位图处理能等价替代的。
+- **网络流式音频 TTS**：Android 平台 `TextToSpeech` 没有音频流接口，只能分句队列；HttpTTS 仍是一次性合成。
+- **端到端同步加密**：备份已可做口令加密，但同步链路的 E2E 需要密钥交换与服务端配合。
+- **正式私钥签名与商店上架、Firebase 真机截图矩阵**：需要你自己的签名密钥、开发者账号与第三方服务，不能代做。
+- **在线主题市场 / 书源商店 / 社区评分**：与「空壳、不预置内容与书源」的合规底线冲突，不做。
 
 ## v2.0.0 · Android 16 全屏、分级卡片与架构重构
 
@@ -65,7 +98,7 @@ ui/          Theme / Motion / Dynamics / ReaderScreen / Advanced / ReaderExtras 
 
 `tools/test_shell.py`（新增）：64dp 底栏、4 tab 范围、Android 16 insets 无重复消费、分级 IA 深度 ≥3、16 条行项三态互斥、5 项性能/健壮性决策。加上原有 490 章 × 6 环境严格连续切片守恒、8 种窗口动态布局矩阵、简繁归一化守恒，本机与 CI 全部 PASS。
 
-**仍不打折的边界**：见下方「尚未做到」表。本版仍未做 EPUB CSS 精排 / 固定版式 / MOBI / DRM、扫描 PDF 版面分析与 OCR、流式 TTS 与后台保活、内置 AI 模型、Jetpack WindowManager 真实铰链姿态（当前是宽度阈值近似）、单本覆盖全局阅读配置、正式签名与商店上架、Android 仪器测试与真机截图矩阵。番茄的「精简模式」、目录行信息密度、各商业 App 的「我的」完整结构在报告里均标【未验证】，未替它们补全。
+**仍不打折的边界**：见下方「尚未做到」表。本版补齐了格式、听书、AI 流式、加密、冲突、铰链、配置、R8 与仪器测试的可落地部分；**仍未做** DRM 解密、HUFF/CDIC、Readium 级完整 CSS、版面分析与 OCR、网络流式音频、内置 AI/OCR 模型、端到端同步加密、车机/Wear、正式私钥与商店上架、Firebase 真机截图矩阵。番茄的「精简模式」、目录行信息密度、各商业 App 的「我的」完整结构在报告里均标【未验证】，未替它们补全。
 
 本轮调研报告见 [`docs/主流阅读软件布局与阅读设置研究.md`](docs/主流阅读软件布局与阅读设置研究.md)，含 16 款 App × 25 项设置对照矩阵与证据类型标注。
 
@@ -98,7 +131,7 @@ ui/          Theme / Motion / Dynamics / ReaderScreen / Advanced / ReaderExtras 
 
 **有意偏离调研建议的两处**（写在这里避免误以为是疏漏）：① 顶底栏显隐用了轻微上下滑入而非纯 opacity 淡入——用户明确要动效质感，且位移幅度很小；② 字号滑杆拖动中即时生效而非 `onValueChangeFinished` 才提交——即时预览更贴近对标截图，代价是拖动时会连续重排当前章（TextMeasurer 有 LRU，490 章不会全量重算）。
 
-**仍未做到**：EPUB CSS 精排 / 固定版式 / MOBI / DRM、扫描 PDF 版面分析与 OCR、流式 TTS 与后台保活、内置 AI 模型、端到端加密同步、Jetpack WindowManager 真实铰链姿态、在线主题市场、单本覆盖全局阅读配置、正式签名与商店上架、Android 仪器测试与真机截图矩阵。详见下方「尚未做到」表。
+**仍未做到**：DRM 解密 / HUFF-CDIC / Readium 级完整 CSS、扫描件版面分析与 OCR、网络流式 TTS 音频、内置 AI 与 OCR 模型、端到端同步加密、车机与 Wear、在线主题市场与书源商店（合规底线）、正式私钥签名与商店上架、Firebase 真机截图矩阵。详见下方「尚未做到」表。
 
 > 口径更正：此前 README 与 Release 写「P1–P5 全量落地」不准确。各阶段能力确实有实现，但深度参差，且仍有下方「尚未做到」的明确缺口。本版起不再宣称完整版。
 
@@ -106,16 +139,17 @@ ui/          Theme / Motion / Dynamics / ReaderScreen / Advanced / ReaderExtras 
 
 | 领域 | 已实现 | 明确缺口 |
 |---|---|---|
-| 格式 | TXT/EPUB 重排文本、PDF 系统渲染、CBZ 图、插图落盘 | **EPUB CSS 精排 / 固定版式 EPUB / MOBI / AZW3 / DRM / Readium 级排版引擎** |
-| 扫描件 | 无 | 扫描 PDF 的版面分析（PP-DocLayoutV2 类）、OCR 与语义重排 |
-| 听书 | 本机 TTS、HttpTTS、定时停止 | 流式 TTS、后台播放保活、耳机线控、逐句高亮 |
-| AI | 摘要/翻译/人物图谱/问答（需自带端点） | 无内置模型、无离线推理、无流式输出 |
-| 同步 | WebDAV/OPDS/Kavita/Komga/Calibre-Web、冲突双留 | 无冲突可视化合并界面、无端到端加密 |
-| 平台 | 手机 / 平板侧栏 / 折叠近似铰链 | 未接入 Jetpack WindowManager 真实铰链姿态、无车机 / Wear / 桌面独立 UI |
-| 主题 | 四套本地主题 + 高对比 | 无在线主题市场、无自定义配色编辑器 |
-| 内容生态 | 空壳、自定义书源规则引擎 | 不预置任何书源/书籍；无书源商店与社区评分 |
-| 发布 | 演示签名 release + debug 双包 | 未混淆、未用正式私钥、未做商店合规与上架 |
-| 测试 | Python 算法等价回归 + CI 空壳扫描 | 非 Android 仪器测试 / 无 UI 自动化截图对比 / 无真机矩阵 |
+| 格式 | TXT / EPUB 重排 + CSS 子集 / 固定版式整页 / MOBI·AZW·PRC（无 DRM）/ PDF / CBZ | **DRM 解密、HUFF/CDIC（AZW3 常见）、Readium 级完整 CSS 引擎、@font-face / 多栏 / 分页规则** |
+| 扫描件 | 裁白边 / 灰度 / 对比度拉伸 / 旋转 / 双页拼接 | 版面分析（PP-DocLayoutV2 类）、OCR 文字识别与语义重排 |
+| 听书 | 分句队列 / 逐句高亮 / 前台服务后台保活 / 通知栏 / 耳机线控 / 定时停止 | 网络流式音频（Android 平台 TTS 无此接口）、朗读跟随自动翻页 |
+| AI | 摘要 / 翻译 / 人物图谱 / 问答 + SSE 流式输出（需自带端点） | 内置模型、离线推理、流式语音合成 |
+| 同步 | WebDAV / OPDS / Kavita / Komga / Calibre-Web、冲突双留 + 可视化裁决、备份文件 AES-GCM 口令加密 | 端到端同步加密、冲突自动合并策略 |
+| 平台 | 手机 / 平板侧栏 / **WindowManager 真实铰链** / Android 16 edge-to-edge | 车机 / Wear / 桌面独立 UI、真机铰链姿态截图矩阵 |
+| 主题 | 四套本地主题 + 高对比 + **自定义配色编辑器** | 在线主题市场（合规底线：不预置第三方资源） |
+| 配置 | **单本覆盖全局**、全局默认继承、EPUB CSS 导入建议 | 按书籍类型自动套用多套预设 |
+| 内容生态 | 空壳、自定义书源规则引擎 | 不预置任何书源/书籍；无书源商店与社区评分（合规底线，非缺口） |
+| 发布 | 演示签名 release + debug 双包 + **R8 混淆 + 资源压缩** | 正式私钥、商店合规与上架（需用户自己的签名与开发者账号） |
+| 测试 | Python 算法回归 + CI 空壳扫描 + **androidTest 仪器测试 APK 编译验证** | 真机 / Firebase Test Lab 执行、UI 自动化截图对比、真机矩阵 |
 
 这些缺口不是"以后再说"的占位文字，是当前包里确实没有的东西。
 

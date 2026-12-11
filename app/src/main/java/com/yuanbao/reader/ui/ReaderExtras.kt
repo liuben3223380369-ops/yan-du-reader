@@ -30,6 +30,7 @@ import com.yuanbao.reader.tts.HttpTtsEngine
 import com.yuanbao.reader.tts.TtsController
 import com.yuanbao.reader.tts.TtsState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -54,9 +55,13 @@ fun MediaPageView(bitmap: Bitmap?, title: String, page: Int, total: Int) {
     }
 }
 
-/** PDF / CBZ 当前章位图，按需加载并复用 PdfRenderer 实例。 */
+/** PDF / CBZ / 固定版式 EPUB 当前页位图，按需加载并复用 PdfRenderer 实例。 */
 @Composable
-fun rememberMediaBitmap(book: Book, index: Int): State<Bitmap?> {
+fun rememberMediaBitmap(
+    book: Book,
+    index: Int,
+    chapters: List<Chapter> = emptyList()
+): State<Bitmap?> {
     val ctx = LocalContext.current
     val pdf = remember(book.id) {
         if (book.format == "pdf" && book.filePath.isNotBlank())
@@ -66,9 +71,38 @@ fun rememberMediaBitmap(book: Book, index: Int): State<Bitmap?> {
     val bmp = remember(book.id, index) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(book.id, index) {
         bmp.value = withContext(Dispatchers.IO) {
+            val o = (ctx.applicationContext as com.yuanbao.reader.ReaderApp)
+                .container.store.raw("pdf.json")
+            val opts = com.yuanbao.reader.format.EnhanceOptions(
+                autoCrop = o.optBoolean("autoCrop", false),
+                grayscale = o.optBoolean("grayscale", false),
+                contrast = o.optBoolean("contrast", false),
+                rotateDeg = o.optInt("rotateDeg", 0),
+                spread = o.optBoolean("spread", false)
+            )
+            val enhance: (Bitmap?) -> Bitmap? = { src ->
+                if (src == null) null
+                else com.yuanbao.reader.format.PdfEnhancer.process(src, opts)
+            }
             when (book.format) {
-                "pdf" -> pdf?.render(index, 1400)
-                "cbz" -> if (book.filePath.isNotBlank()) CbzBook(File(book.filePath)).bitmap(index, 2) else null
+                "pdf" -> {
+                    if (opts.spread) {
+                        val base = index - (index % 2)
+                        com.yuanbao.reader.format.PdfEnhancer.spread(
+                            enhance(pdf?.render(base, 1400)),
+                            enhance(pdf?.render(base + 1, 1400))
+                        ) ?: enhance(pdf?.render(index, 1400))
+                    } else enhance(pdf?.render(index, 1400))
+                }
+                "cbz" -> enhance(
+                    if (book.filePath.isNotBlank())
+                        CbzBook(File(book.filePath)).bitmap(index, 2) else null
+                )
+                "epub-fx" -> {
+                    val path = chapters.getOrNull(index)?.url?.removePrefix("fx://")
+                    if (path.isNullOrBlank()) null
+                    else enhance(android.graphics.BitmapFactory.decodeFile(path))
+                }
                 else -> null
             }
         }
@@ -89,6 +123,7 @@ fun ListenSheet(
     val scope = rememberCoroutineScope()
     val tts = remember { TtsController(ctx) }
     var st by remember { mutableStateOf(TtsState()) }
+    var currentSentence by remember { mutableStateOf("") }
     val http = remember { store.raw("tts.json") }
     val endpoint = http.optString("endpoint")
     val apiKey = http.optString("apiKey")
@@ -98,6 +133,7 @@ fun ListenSheet(
 
     DisposableEffect(Unit) {
         tts.onState { st = it }
+        tts.onSentence { s, _, _ -> currentSentence = s }
         onDispose { tts.release(); try { player.release() } catch (e: Exception) { } }
     }
 
@@ -105,18 +141,39 @@ fun ListenSheet(
         Column(Modifier.padding(20.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("听书 · 第 ${chapterIndex + 1} 章", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text("${paragraphs.size} 段 · 引擎 ${if (st.engine == "local") "本机 TTS" else "初始化中"}",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                if (st.sentenceCount > 0)
+                    "分句队列 ${st.sentenceCount} 句 · 第 ${st.sentenceIndex + 1} 句 · 本机 TTS"
+                else "${paragraphs.size} 段 · 引擎 ${if (st.engine == "local") "本机 TTS" else "初始化中"}",
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     if (st.playing) tts.pause() else {
-                        if (st.segmentCount == 0) tts.play(paragraphs) else tts.resume()
+                        if (st.segmentCount == 0) tts.playStreaming(paragraphs) else tts.resume()
                     }
                 }) { Text(if (st.playing) "暂停" else "播放") }
-                Button(onClick = { tts.prev() }) { Text("上段") }
-                Button(onClick = { tts.next() }) { Text("下段") }
+                Button(onClick = { tts.prev() }) { Text("上句") }
+                Button(onClick = { tts.next() }) { Text("下句") }
                 TextButton(onClick = { tts.stop() }) { Text("停止") }
+            }
+
+            // 逐句高亮：当前朗读句子实时可见，可对照正文
+            if (currentSentence.isNotBlank()) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                    ),
+                    shape = ShapeTokens.Medium
+                ) {
+                    Text(currentSentence, fontSize = 13.sp, lineHeight = 20.sp,
+                        modifier = Modifier.padding(12.dp))
+                }
+            }
+
+            SettingSwitch("后台播放（锁屏 / 切出继续朗读 + 耳机线控）", st.background) {
+                tts.setBackground(it)
             }
 
             Text("语速 ${"%.1f".format(st.rate)}×", fontSize = 12.sp)
@@ -203,6 +260,18 @@ fun CompanionSheet(
                 Button(enabled = !busy, onClick = {
                     scope.launch { run("人物图谱") { client.characters(cfg, text.take(5000)) } }
                 }) { Text("人物", fontSize = 11.sp) }
+                Button(enabled = !busy, onClick = {
+                    scope.launch {
+                        busy = true; result = "【流式摘要】\n"
+                        try {
+                            client.summarizeStream(cfg, text.take(6000))
+                                .collect { delta -> result += delta }
+                        } catch (e: Exception) {
+                            result += "\n[中断：${e.message ?: "未知错误"}]"
+                        }
+                        busy = false
+                    }
+                }) { Text("流式", fontSize = 11.sp) }
             }
 
             OutlinedTextField(value = phrase, onValueChange = { phrase = it },

@@ -1,0 +1,172 @@
+package com.yuanbao.reader.format
+
+import com.yuanbao.reader.model.ReadConfig
+import org.json.JSONObject
+
+/**
+ * EPUB CSS 子集解析（不是 Readium 级排版引擎，也不宣称是）。
+ *
+ * 覆盖出版物里真正影响「重排文本观感」的 6 类声明：
+ * font-size / line-height / text-align / text-indent / 左右 margin / color。
+ * 不处理：@font-face、浮动、定位、分页、多栏、伪元素、媒体查询、CSS 变量。
+ * 解析结果映射为「单本排版覆盖」，用户仍可在阅读页任意改回。
+ */
+data class EpubStyleHint(
+    val fontSize: Float? = null,
+    val lineSpacing: Float? = null,
+    val firstLineIndent: Float? = null,
+    val pageMargin: Float? = null,
+    val justify: Boolean? = null,
+    val colorHex: String? = null
+) {
+    fun isEmpty() = fontSize == null && lineSpacing == null && firstLineIndent == null &&
+        pageMargin == null && justify == null && colorHex == null
+
+    fun toJson() = JSONObject().apply {
+        if (fontSize != null) put("fontSize", fontSize.toDouble())
+        if (lineSpacing != null) put("lineSpacing", lineSpacing.toDouble())
+        if (firstLineIndent != null) put("firstLineIndent", firstLineIndent.toDouble())
+        if (pageMargin != null) put("pageMargin", pageMargin.toDouble())
+        if (justify != null) put("justify", justify)
+        if (colorHex != null) put("colorHex", colorHex)
+    }
+
+    companion object {
+        fun from(o: JSONObject) = EpubStyleHint(
+            if (o.has("fontSize")) o.optDouble("fontSize").toFloat() else null,
+            if (o.has("lineSpacing")) o.optDouble("lineSpacing").toFloat() else null,
+            if (o.has("firstLineIndent")) o.optDouble("firstLineIndent").toFloat() else null,
+            if (o.has("pageMargin")) o.optDouble("pageMargin").toFloat() else null,
+            if (o.has("justify")) o.optBoolean("justify") else null,
+            if (o.has("colorHex")) o.optString("colorHex") else null
+        )
+
+        /** 把 CSS 提示叠加到全局默认配置，生成单本覆盖配置。 */
+        fun apply(base: ReadConfig, hint: EpubStyleHint?): ReadConfig {
+            if (hint == null || hint.isEmpty()) return base
+            return base.copy(
+                fontSize = hint.fontSize?.coerceIn(12f, 36f) ?: base.fontSize,
+                lineSpacing = hint.lineSpacing?.coerceIn(1.1f, 2.6f) ?: base.lineSpacing,
+                firstLineIndent = hint.firstLineIndent?.coerceIn(0f, 4f) ?: base.firstLineIndent,
+                pageMargin = hint.pageMargin?.coerceIn(8f, 56f) ?: base.pageMargin,
+                justify = hint.justify ?: base.justify
+            )
+        }
+    }
+}
+
+object EpubCss {
+
+    private val selectorRe = Regex("(^|[,])\\s*(body|html|p|div|\\.calibre|\\.para|\\.bodytext)\\b",
+        RegexOption.IGNORE_CASE)
+
+    /** 解析 `<style>` 块与外链 CSS 的合并文本。 */
+    fun parse(cssText: String): EpubStyleHint {
+        var fontSize: Float? = null
+        var lineSpacing: Float? = null
+        var indent: Float? = null
+        var margin: Float? = null
+        var justify: Boolean? = null
+        var color: String? = null
+
+        cssText.replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+            .split('}').forEach { chunk ->
+                val open = chunk.indexOf('{')
+                if (open < 0) return@forEach
+                val selector = chunk.substring(0, open).trim()
+                if (!selectorRe.containsMatchIn(selector)) return@forEach
+                val decl = chunk.substring(open + 1)
+                decl.split(';').forEach { raw ->
+                    val i = raw.indexOf(':')
+                    if (i < 0) return@forEach
+                    val key = raw.substring(0, i).trim().lowercase()
+                    val v = raw.substring(i + 1).trim().lowercase()
+                    when (key) {
+                        "font-size" -> fontSize = sizeSp(v) ?: fontSize
+                        "line-height" -> lineSpacing = lineHeight(v, fontSize) ?: lineSpacing
+                        "text-indent" -> indent = em(v) ?: indent
+                        "margin-left", "margin-right", "padding-left", "padding-right" ->
+                            margin = maxOf(margin ?: 0f, px(v) ?: 0f).takeIf { it > 0f } ?: margin
+                        "margin" -> margin = px(v) ?: margin
+                        "text-align" -> justify = when {
+                            v.contains("justify") -> true
+                            v.contains("left") || v.contains("start") || v.contains("center") -> false
+                            else -> justify
+                        }
+                        "color" -> color = colorHex(v) ?: color
+                    }
+                }
+            }
+        return EpubStyleHint(fontSize, lineSpacing, indent, margin, justify, color)
+    }
+
+    /** 收集 XHTML 内联 `<style>` 与 `<link rel=stylesheet>` 指向的 CSS 文本。 */
+    fun collect(html: String, basePath: String, readCss: (String) -> String?): String {
+        val sb = StringBuilder()
+        Regex("<style[^>]*>([\\s\\S]*?)</style>", RegexOption.IGNORE_CASE)
+            .findAll(html).forEach { sb.append(it.groupValues[1]).append('\n') }
+        Regex("<link\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(html).forEach { m ->
+            val tag = m.value
+            if (!tag.contains("stylesheet", true)) return@forEach
+            val href = Regex("href\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+                .find(tag)?.groupValues?.get(1) ?: return@forEach
+            val dir = basePath.substringBeforeLast('/', "")
+            val path = (if (dir.isBlank()) "" else "$dir/") + href.removePrefix("./")
+            readCss(path)?.let { sb.append(it).append('\n') }
+        }
+        // 行内 style="..." 也纳入（EPUB 里常见于 <p style="text-indent:2em">）
+        Regex("style\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+            .findAll(html).forEach { sb.append("p{").append(it.groupValues[1]).append("}\n") }
+        return sb.toString()
+    }
+
+    /** 判断是否为固定版式（pre-paginated）EPUB。 */
+    fun isFixedLayout(opf: String, firstXhtml: String): Boolean {
+        if (Regex("rendition\\s*:\\s*layout[\\s\\S]{0,120}?pre-paginated",
+                RegexOption.IGNORE_CASE).containsMatchIn(opf)) return true
+        if (Regex("<meta[^>]*property=[\"']rendition:layout[\"'][^>]*>\\s*pre-paginated",
+                RegexOption.IGNORE_CASE).containsMatchIn(opf)) return true
+        if (Regex("page-spread-(left|right|center)", RegexOption.IGNORE_CASE)
+                .containsMatchIn(opf)) return true
+        val viewport = Regex("<meta[^>]*name=[\"']viewport[\"'][^>]*content=[\"']([^\"']+)[\"']",
+            RegexOption.IGNORE_CASE).find(firstXhtml)?.groupValues?.get(1) ?: ""
+        return viewport.contains("width=", true) && viewport.contains("height=", true)
+    }
+
+    private fun sizeSp(v: String): Float? {
+        val num = Regex("([0-9.]+)").find(v)?.groupValues?.get(1)?.toFloatOrNull() ?: return null
+        return when {
+            v.contains("em") || v.contains("rem") -> (num * 16f).coerceIn(10f, 40f)
+            v.contains("%") -> (num * 0.16f).coerceIn(10f, 40f)
+            v.contains("pt") -> (num * 1.33f).coerceIn(10f, 40f)
+            else -> num.coerceIn(10f, 40f)          // px 近似为 sp
+        }
+    }
+
+    private fun lineHeight(v: String, font: Float?): Float? {
+        if (v == "normal") return 1.6f
+        val num = Regex("([0-9.]+)").find(v)?.groupValues?.get(1)?.toFloatOrNull() ?: return null
+        return when {
+            v.contains("%") -> (num / 100f).coerceIn(1.1f, 2.6f)
+            v.contains("em") -> num.coerceIn(1.1f, 2.6f)
+            v.contains("pt") || v.contains("px") -> (num * 1.33f /
+                (font ?: 16f)).coerceIn(1.1f, 2.6f)
+            else -> num.coerceIn(1.1f, 2.6f)       // 无单位倍数
+        }
+    }
+
+    private fun em(v: String): Float? {
+        val num = Regex("([0-9.]+)").find(v)?.groupValues?.get(1)?.toFloatOrNull() ?: return null
+        return if (v.contains("em")) num.coerceIn(0f, 4f) else (num / 16f).coerceIn(0f, 4f)
+    }
+
+    private fun px(v: String): Float? =
+        Regex("([0-9.]+)").find(v)?.groupValues?.get(1)?.toFloatOrNull()
+            ?.coerceIn(0f, 56f)
+
+    private fun colorHex(v: String): String? {
+        val h = Regex("#([0-9a-f]{3}|[0-9a-f]{6})", RegexOption.IGNORE_CASE)
+            .find(v)?.groupValues?.get(1) ?: return null
+        return if (h.length == 3) "#FF" + h.map { "$it$it" }.joinToString("") else "#FF$h"
+    }
+}
