@@ -55,6 +55,8 @@ fun ProfileScreen(
 ) {
     val ctx = LocalContext.current
     var page by remember { mutableStateOf<ProfilePage?>(null) }
+    // 独立工具面板，避免与二级 sheet 嵌套
+    var toolSheet by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableStateOf(0) }
     val cfg = state.config
     val sourcesCount = state.sources.count { it.enabled }
@@ -93,6 +95,12 @@ fun ProfileScreen(
                 }
                 ProfileRow("书源管理", "已启用 $sourcesCount 个", RowTail.Chevron) {
                     page = ProfilePage.Sources
+                }
+                ProfileRow("书源体检", "在你自己的网络里跑四级探测", RowTail.Chevron) {
+                    page = null; toolSheet = "probe"
+                }
+                ProfileRow("公版书库", "公共领域 OPDS 目录 · 默认关闭", RowTail.Chevron) {
+                    page = null; toolSheet = "library"
                 }
                 ProfileRow("替换与净化规则", "${state.rules.size} 条", RowTail.Summary)
                 ProfileRow("离线与缓存", "$bookCount 册在架", RowTail.Chevron) {
@@ -145,6 +153,11 @@ fun ProfileScreen(
                 }
             }
         }
+    }
+
+    when (toolSheet) {
+        "probe" -> SourceProbeSheet(state, scope, onDismiss = { toolSheet = null })
+        "library" -> PublicLibrarySheet(state, scope, onDismiss = { toolSheet = null })
     }
 
     val current = page

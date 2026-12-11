@@ -26,9 +26,15 @@ class BookImporter(private val ctx: Context, private val store: Store) {
     fun import(uri: Uri, displayName: String): ImportResult {
         val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IllegalStateException("无法读取文件")
+        return importBytes(bytes, displayName.ifBlank { uri.lastPathSegment ?: "" })
+    }
+
+    /** 网络下载（OPDS 公版目录）直接入库，不绕 ContentProvider。 */
+    fun importBytes(bytes: ByteArray, displayName: String): ImportResult {
+        if (bytes.isEmpty()) throw IllegalStateException("下载内容为空")
         // 取 80 字节：PalmDB 的 type/creator 位于 offset 60/64
         val head = bytes.copyOfRange(0, minOf(80, bytes.size))
-        val format = FormatDetector.of(displayName.ifBlank { uri.lastPathSegment ?: "" }, head)
+        val format = FormatDetector.of(displayName, head)
         val id = UUID.randomUUID().toString()
         val ext = FormatDetector.extension(format)
         val file = File(booksDir, "$id.$ext")

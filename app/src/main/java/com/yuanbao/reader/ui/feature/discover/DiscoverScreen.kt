@@ -62,6 +62,8 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
     var showImport by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
+    var showProbe by remember { mutableStateOf(false) }
+    var showLibrary by remember { mutableStateOf(false) }
 
     if (showImport) {
         AlertDialog(
@@ -119,14 +121,14 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(10.dp))
             TextButton(onClick = { showImport = true }) { Text("导入书源", fontSize = 12.sp) }
-            TextButton(onClick = {
-                state.groups = state.sources.map { s ->
-                    val ok = s.searchUrl.isNotBlank() && s.baseUrl.isNotBlank()
-                    SearchGroup(s.id, s.name, emptyList(),
-                        if (ok) "规则就绪 · 健康度 ${s.health}" else "未配置搜索地址")
-                }
-                state.message = "已检查 ${state.sources.size} 个书源"
-            }) { Text("体检", fontSize = 12.sp) }
+            TextButton(onClick = { showProbe = true }) { Text("体检", fontSize = 12.sp) }
+            TextButton(onClick = { showLibrary = true }) { Text("公版书库", fontSize = 12.sp) }
+        }
+        if (showProbe) {
+            SourceProbeSheet(state, scope, onDismiss = { showProbe = false })
+        }
+        if (showLibrary) {
+            PublicLibrarySheet(state, scope, onDismiss = { showLibrary = false })
         }
         if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
         Spacer(Modifier.height(6.dp))

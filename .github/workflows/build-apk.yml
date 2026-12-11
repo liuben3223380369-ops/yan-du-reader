@@ -89,6 +89,8 @@ jobs:
           python3 tools/test_shell.py
           echo "== v3.0 新能力回归（MOBI / CSS / 扫描增强 / 分句 / 加密 / 冲突 / 铰链 / R8）=="
           python3 tools/test_formats.py
+          echo "== v3.1.0 书源能力回归（四级体检 / 公版 OPDS / 空壳合规）=="
+          python3 tools/test_sources.py
           echo "== 签名校验 =="
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null || \
@@ -98,26 +100,18 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.0-${{ github.run_number }}
-          name: 砚读 v3.0.0 · 未实现能力补齐 + R8 + 仪器测试 (build ${{ github.run_number }})
+          tag_name: v3.1.0-${{ github.run_number }}
+          name: 砚读 v3.1.0 · 书源体检 + 公版书库 (build ${{ github.run_number }})
           body: |
-            本轮按 README「尚未做到」表逐项推进，把能在本地工程真正落地的能力做进包里；涉及私钥、模型权重、第三方账号与合规底线的仍明确列出，不假装完成。
-            · 【单本覆盖全局阅读配置】Store 增加 per-book 覆盖/清除，阅读页设置面板加「全局默认 / 仅本书」切换与「恢复继承全局」；新书天然继承全局。
-            · 【Jetpack WindowManager 真实铰链】接入 androidx.window 1.2.0，按 FoldingFeature 的 bounds / 方向 / FLAT–HALF_OPENED / 遮挡类型算真实铰链厚度与位置，替换 v2.0 的「横屏大屏留 14dp」近似；无折叠特征的设备行为不变。
-            · 【后台听书 + 耳机线控 + 逐句高亮】TtsForegroundService（前台服务 + MediaSessionCompat + 通知栏三键）、分句队列（按句末标点切句、逐句请求、逐句回调、随时打断）、听书面板实时高亮当前句与「后台播放」开关。平台 TTS 不提供音频流接口，这是分句队列而非网络流式音频，口径如实。
-            · 【MOBI / AZW / PRC（无 DRM）】纯 Kotlin PalmDB + PalmDOC LZ77 解析，含 EXTH 书名/作者、UTF-8/1252 编码、按 pagebreak/标题切章。HUFF/CDIC（KF8 常见）与任何 DRM 均显式拒绝并给出可读提示，绝不产出乱码。
-            · 【固定版式 EPUB + CSS 子集】识别 pre-paginated / page-spread / viewport，整页图片走 fx:// 图片页渲染；解析 font-size / line-height / text-align / text-indent / 左右 margin / color 六类声明，映射为单本排版覆盖，用户可在阅读页改回。明确不是 Readium 级 CSS 引擎。
-            · 【扫描 PDF / 图片页增强】自动裁白边、灰度化、直方图对比度拉伸、页面旋转、双页拼接，全部纯位图处理；不含版面分析与 OCR（需模型），README 仍列为缺口。
-            · 【流式 AI 输出】CompanionClient.chatStream 支持 OpenAI 兼容 SSE（data: delta / [DONE]），伴读面板「流式」按钮逐字显示；非流式端点自动兜底为一次性返回。
-            · 【加密备份】PBKDF2-HMAC-SHA256 12 万轮 + AES-256-GCM 认证加密的导出/导入；口令不落盘不上传。这是备份文件口令加密，不是同步链路端到端加密。
-            · 【冲突可视化裁决】SyncEngine 合并时把「冲突双留」记录落盘，「我的 → 同步与备份 → 冲突记录」逐条显示本地/远端章与偏移，用户选 保留本地 / 采用远端 / 双留。
-            · 【自定义配色编辑器】ThemeStore 支持自定义主色/背景/墨色/深浅并落盘恢复，色板为砚读自定值，不复制任何商业外观。
-            · 【R8 混淆 + Android 仪器测试】release 开启 minify + shrinkResources，proguard-rules.pro 显式保留 Rhino / Compose / OkHttp / 模型类反射路径；新增 androidTest（Compose UI + Store 单本覆盖 + 冲突裁决 + 原子写重载），CI 用 assembleDebugAndroidTest 编译验证，真机执行需 Firebase Test Lab 或本地设备。
-            · CI 新增 tools/test_formats.py：MOBI LZ77 算法等价、CSS 映射、扫描增强决策、分句队列、加密信封、冲突三态、铰链换算、R8 keep 契约，全部 PASS；原有字符守恒 / 动态布局 / Shell 回归继续 PASS。
+            用户要求「搜索公开书源仓库、验证可用后一起打包」。联网核实后**没有这么做**，理由如实写在下面；本版把「验证书源可用」做成了运行时能力，并补上一条合法可用的在线书库链路。这不是残缺，是边界。
+            · 【为什么不打包公开书源仓库】书源规则本质是「预设抓取规则的深度链接指令包」。Legado（gedoor/legado，47k star）原仓库已清空只剩公告，作者 2026-01 因侵犯著作权罪获刑 2 年、合伙人 1 年 9 个月；检方通报近 4000 部独家授权作品被侵权，明确「只提供书源、自己不存一本书」仍可按侵犯著作权罪追究。社区自己也在说书源越囤越失效、「第一步不是加，是减」。把这类规则预置进 APK 并分发，是有明确刑事判例的风险行为，砚读从 v1 起就把「空壳、不预置书源与内容」写成合规底线。
+            · 【也不宣称「已验证可用」】构建环境的出口网关对外部站点一律 403（policy_default_denied），本环境无法对任何外部源做真实连通性验证；况且书源随站点改版随时失效，打包时的「验证过」没有意义。所以验证放在用户设备上做。
+            · 【书源体检 · 运行时四级探测】SourceValidator：连通 → 搜索出条目 → 目录出章节 → 正文非空，并发、单源 8s 超时、耗时统计、0–100 健康度写回、一键禁用完全失效源、导出体检报告。发现页与「我的 → 内容与书源」都能进。只检测用户自己导入的源，文件里不含任何站点地址。
+            · 【公版书库 · 合法在线链路】OpdsCatalog：Atom/OPDS 1.x + OPDS 2.0 JSON 解析、entry / acquisition / subsection / next / search、XXE 防护、目录自检、下载格式兜底（HTML 落地页不会当小说入库）。内置 5 个**公共领域 / 开放获取**官方目录（Project Gutenberg、Standard Ebooks、Feedbooks 公版区、Internet Archive BookServer、Open Library），**默认全部关闭**、不自动联网、可改地址、可逐目录自检；下载的 EPUB 走 importBytes 进现有导入链路，直接进书架。
+            · 仍是空壳：APK 不携带任何书籍正文、不预置任何第三方小说站抓取规则、不预置书源 JSON。CI 空壳扫描与 tools/test_sources.py 断言这一点。
+            · CI 新增 tools/test_sources.py：四级评分等价、5 个公版目录域名白名单、盗版站标识排除、默认关闭、XXE 防护、下载兜底、无 assets、README 判例口径，全部 PASS；原有字符守恒 / 动态布局 / Shell / v3.0 能力回归继续 PASS。
 
-            历史：
-            · v2.0.0 Android 16 全屏 + 分级卡片架构重构（64dp 底栏、insets 分工、Store 快照缓存、配置防抖、错误边界）。
-            · v1.5.0 主流阅读器布局与设置对标；v1.4.0 动态适配与动效；v1.3.0 TextMeasurer 同引擎分页。
+            历史：v3.0.0 未实现能力补齐 + R8 + 仪器测试；v2.0.0 Android 16 全屏 + 分级卡片架构；v1.5.0 主流阅读器布局对标。
             合规：只借鉴信息架构与交互范式，不移植 GPL/AGPL 代码、不复制美术资产与 Logo、不预置书源与内容、不预置非自由字体。
             应用不预置任何书源与小说内容。
           files: |
