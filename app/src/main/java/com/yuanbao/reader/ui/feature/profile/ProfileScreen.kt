@@ -20,6 +20,7 @@ import com.yuanbao.reader.core.safe
 import com.yuanbao.reader.core.safeRun
 import com.yuanbao.reader.model.ReadConfig
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import java.io.File
 
 /**
@@ -96,6 +97,9 @@ fun ProfileScreen(
                 ProfileRow("书源管理", "已启用 $sourcesCount 个", RowTail.Chevron) {
                     page = ProfilePage.Sources
                 }
+                ProfileRow("从链接导入书源", "https 直链 / legado:// / JSON", RowTail.Chevron) {
+                    page = null; toolSheet = "import"
+                }
                 ProfileRow("书源体检", "在你自己的网络里跑四级探测", RowTail.Chevron) {
                     page = null; toolSheet = "probe"
                 }
@@ -144,7 +148,7 @@ fun ProfileScreen(
 
         item {
             CategoryCard("关于与诊断", "开发态信息统一收口，不再出现在主界面") {
-                ProfileRow("版本", "砚读 3.0.0 · API 36", RowTail.Summary)
+                ProfileRow("版本", "砚读 3.2.0 · API 36", RowTail.Summary)
                 ProfileRow("排版守恒诊断", "TextMeasurer 同引擎 · 严格连续切片", RowTail.Chevron) {
                     page = ProfilePage.About
                 }
@@ -158,6 +162,7 @@ fun ProfileScreen(
     when (toolSheet) {
         "probe" -> SourceProbeSheet(state, scope, onDismiss = { toolSheet = null })
         "library" -> PublicLibrarySheet(state, scope, onDismiss = { toolSheet = null })
+        "import" -> SourceImportDialog(state, scope, onDismiss = { toolSheet = null })
     }
 
     val current = page
@@ -290,6 +295,7 @@ private fun FontSection(ctx: Context, state: ReaderState) {
 
 @Composable
 private fun SourceSection(ctx: Context, state: ReaderState) {
+    val scope = rememberCoroutineScope()
     val importJson = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -297,7 +303,7 @@ private fun SourceSection(ctx: Context, state: ReaderState) {
         val text = safe("SourceImport", "") {
             ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
         }
-        if (text.isNotBlank()) state.importSources(text)
+        if (text.isNotBlank()) scope.launch { state.importFrom(text, "本地文件") }
     }
     val exportJson = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -326,7 +332,7 @@ private fun SourceSection(ctx: Context, state: ReaderState) {
 @Composable
 private fun AboutSection() {
     SectionCard("版本与合规") {
-        ProfileRow("版本", "砚读 3.0.0 / versionCode 10", RowTail.Summary)
+        ProfileRow("版本", "砚读 3.2.0 / versionCode 12", RowTail.Summary)
         ProfileRow("目标平台", "Android 16 · API 36 · edge-to-edge", RowTail.Summary)
         ProfileRow("签名", "演示私钥 · 未混淆 · 不可直接上架", RowTail.Summary)
         Text("只借鉴主流阅读器的信息架构与交互范式，不移植 GPL/AGPL 代码、"

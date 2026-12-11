@@ -2,7 +2,70 @@
 
 全新独立的 Android 阅读器工程，Kotlin + Jetpack Compose，从零实现，不复制任何 GPL / AGPL 项目源码。
 
-**当前版本 v3.1.0 / versionCode 11**：P0 主干 + P1–P5 **主体**能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + v3.0 未实现能力补齐 + **运行时书源体检 + 公版 OPDS 书库**，CI 同时产出 debug 与独立签名的 release 双包。
+**当前版本 v3.2.0 / versionCode 12**：P0 主干 + P1–P5 **主体**能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + v3.0 未实现能力补齐 + 运行时书源体检 + 公版 OPDS 书库 + **链接直接导入与完整书源格式兼容**，CI 同时产出 debug 与独立签名的 release 双包。
+
+## v3.2.0 · 给出链接就能导入，完整格式能用
+
+用户给了书源订阅链接问「为什么无法导入」，随后明确要「给出链接就可以导入，完全版本格式支持导入和使用」。上一版我解释了原因但没把能力补上，这一版补完。
+
+### 先说清之前为什么是 0 条
+
+拿用户给的订阅实测：文件 1.87 MB、382 条、JSON 合法。旧 importer 只读 `search / info / toc / content`，而 **382 条全部**用 `ruleSearch / ruleBookInfo / ruleToc / ruleContent`，另有 34 条用 `searchRule / tocRule` 别名 —— 字段映射命中 **0 条**，却仍提示「已导入 382 个书源」，全是空壳。这是静默骗人，不是网络问题。
+
+另外还有三处硬缺口：粘贴 URL 不下载（只接受文本/文件）、`{{key}}` 模板被单花括号替换破坏、规则方言（CSS 索引 / `@js:` / `java.*`）完全不支持。
+
+### 这一版做了什么
+
+**① 链接直接导入**
+`SourceImportDialog` 接受四种输入：https 直链、`legado://import/...?src=<url>` 导入链接（提取并解码 src）、直接粘贴 JSON 文本、从本地文件读取。发现页「导入书源」与「我的 → 内容与书源 → 从链接导入书源」都能进。**用户主动粘贴才下载**，20MB 上限、不落盘、不缓存、不写进 APK。
+
+**② 三套字段别名全认**
+
+| 用途 | 认的键 |
+|---|---|
+| 搜索 | `ruleSearch` / `searchRule` / `search` |
+| 详情 | `ruleBookInfo` / `bookInfoRule` / `info` |
+| 目录 | `ruleToc` / `tocRule` / `toc` |
+| 正文 | `ruleContent` / `contentRule` / `content` |
+
+顺带修掉：`bookSourceUrl` 的 `#fragment` 后缀、`enabled=false` 被强行启用、动态 JS header 降级、`{{key}}`/`{{page}}` 模板顺序、按 `book.sourceId` 之外的兜底取源。
+
+**③ 完整规则方言**
+
+`RuleEvaluator` 重写，覆盖 legado 主流写法：
+
+- 选择器：`class.x` / `id.x` / `tag.a.0` 数字索引 / `[!0,-1]` 排除 / `[property="og:x"]@content` 属性选择器 / `meta,img,link` 自闭合标签 / `@html` / `@text`
+- 组合：`||` 择优、`&&` 拼接、`|` 串联、`##正则##替换` 净化（含 `$1` 分组引用）
+- 数据：`$.a.b[*].c` 与 `$..` 递归 JSONPath、`{{$.a..b}}` 插值、JS 产出的 JSON 数组自动展开成书单 / 目录块、JSON 对象裸字段直取（`chapterName: "title"`）
+- 脚本：裸 JS 片段自动识别、多行 `@js:` 整段执行、`result` 数组经 `NativeJSON.stringify` 回填
+
+**④ `java.*` 兼容桥（净室实现）**
+
+`LegadoJava` 用 Rhino 的 `BaseFunction` 注册成**纯 JS 函数**，提供 `getString / getElements(.text/.attr/.html) / ajax / put / get / md5Encode / base64 / aesBase64DecodeToString / timeFormat / toNumChapter` 等通用运算。旧版把 `java` 置为 `null`，55 条含 `java.*` 的规则全废；现在能跑。
+
+安全边界**没有放宽**：`ClassShutter` 仍全禁，JS 碰不到任何 Java 类、文件、进程、反射；`java.ajax` 只 GET、1MB 上限、不读写 Cookie、不注入登录态；`getCookie / startBrowser` 等登录态能力一律返回空。AES/MD5 只是标准密码学原语，用于还原规则指向页面里已有的公开文本，**不针对任何站点做专用破解，不实现 DRM、验证码与反爬绕过**。
+
+**⑤ 不静默**
+
+`ImportReport` 直接显示：总条数 / 成功映射 / 含 JS / 含 `java.*` / 需登录态 / 无有效规则 / 降级说明。导入后仍建议跑一次「书源体检」四级探测 —— 书源会随站点改版失效，打包时无法替用户验证。
+
+### 实测数字
+
+本地沙盒对用户给的订阅做了全量字段映射：**382 条 → 382 条映射出规则字段，0 条空壳**（旧版 0/382）。这是**解析层**验证，不是连通性验证：CI 出口网关对外部站点返回 403，真机上的可用性由 APK 内置「自检 / 体检」完成。CI 里的 `tools/test_compat.py` 默认不联网，用内置样本覆盖三套别名与主流方言。
+
+### 怎么用
+
+1. 复制订阅链接 → 发现页点「导入书源」→ 粘贴 → 「下载并导入」
+2. 看报告里的映射数与降级说明
+3. 「书源体检」跑一次四级探测，禁用完全失效源
+4. 搜索 / 进目录 / 读正文，或在「我的 → 书源管理」里管理
+
+### 边界（不打折地说）
+
+- **不预置任何订阅地址、不预置任何规则、不自动导入、不缓存下载内容**；源码里没有用户给的 URL，APK 没有 assets 目录
+- 不实现登录态 / Cookie 注入 / 验证码 / 浏览器登录 / DRM 解密 / 反爬绕过；依赖这些的源会降级，报告里逐条计数
+- 书源本身会失效，`_validation_status: valid` 这类标记是源仓库自己打的，不是砚读验证过
+- 用户导入什么、在哪些站点上使用，由用户自行负责；应用只提供通用解析能力。这条与 v3.1.0 写的判例边界一致，没有变
 
 ## v3.1.0 · 书源这件事，把能做的做满，不能做的说清
 
@@ -211,7 +274,7 @@ ui/          Theme / Motion / Dynamics / ReaderScreen / Advanced / ReaderExtras 
 | 平台 | 手机 / 平板侧栏 / **WindowManager 真实铰链** / Android 16 edge-to-edge | 车机 / Wear / 桌面独立 UI、真机铰链姿态截图矩阵 |
 | 主题 | 四套本地主题 + 高对比 + **自定义配色编辑器** | 在线主题市场（合规底线：不预置第三方资源） |
 | 配置 | **单本覆盖全局**、全局默认继承、EPUB CSS 导入建议 | 按书籍类型自动套用多套预设 |
-| 内容生态 | 空壳、自定义书源规则引擎 + 运行时四级体检 + 公版 OPDS 目录 | 不预置任何书源/书籍；无书源商店与社区评分（合规底线，非缺口） |
+| 内容生态 | 空壳、自定义书源规则引擎 + 运行时四级体检 + 公版 OPDS 目录 + 链接导入与完整格式兼容 | 不预置任何书源/书籍；无书源商店与社区评分（合规底线，非缺口） |
 | 发布 | 演示签名 release + debug 双包 + **R8 混淆 + 资源压缩** | 正式私钥、商店合规与上架（需用户自己的签名与开发者账号） |
 | 测试 | Python 算法回归 + CI 空壳扫描 + **androidTest 仪器测试 APK 编译验证** | 真机 / Firebase Test Lab 执行、UI 自动化截图对比、真机矩阵 |
 

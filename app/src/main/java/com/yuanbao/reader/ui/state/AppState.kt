@@ -35,6 +35,8 @@ class ReaderState(val store: Store, val engine: SourceEngine) {
     var config by mutableStateOf(store.readConfig())
     var groups by mutableStateOf<List<SearchGroup>>(emptyList())
     var message by mutableStateOf<String?>(null)
+    /** 最近一次书源导入的完整诊断，界面直接展示，不静默假装成功。 */
+    var importReport by mutableStateOf<com.yuanbao.reader.source.ImportReport?>(null)
 
     fun refresh() {
         books = store.books(); sources = store.sources(); targets = store.syncTargets()
@@ -63,12 +65,30 @@ class ReaderState(val store: Store, val engine: SourceEngine) {
         }
     }
 
-    fun importSources(json: String) {
-        val list = safe("ImportSources", emptyList()) { engine.importSources(json) }
-        if (list.isEmpty()) { message = "未解析到有效书源"; return }
+    /** 用户粘贴 URL 或 JSON 文本；URL 会先下载再解析，内容不落盘、不进包。 */
+    suspend fun importFrom(input: String, label: String = "粘贴文本") {
+        val (text, err) = com.yuanbao.reader.source.SourceCompat.load(input)
+        if (text == null) {
+            importReport = com.yuanbao.reader.source.ImportReport(
+                error = err ?: "下载失败", source = label
+            )
+            message = "书源导入失败：${err ?: "下载失败"}"
+            return
+        }
+        val (list, report) = safe("ImportSources",
+            emptyList<com.yuanbao.reader.model.BookSource>() to
+                com.yuanbao.reader.source.ImportReport(error = "解析异常")
+        ) { engine.importWithReport(text, if (com.yuanbao.reader.source.SourceCompat.isUrl(input))
+            "网络链接" else label) }
+        importReport = report
+        if (list.isEmpty()) { message = "未解析到有效书源（${report.error ?: "格式不支持"}）"; return }
         val all = store.sources().toMutableList()
-        list.forEach { s -> if (all.none { it.baseUrl == s.baseUrl && it.name == s.name }) all.add(s) }
-        store.saveSources(all); refresh(); message = "已导入 ${list.size} 个书源"
+        var added = 0
+        list.forEach { s ->
+            if (all.none { it.baseUrl == s.baseUrl && it.name == s.name }) { all.add(s); added++ }
+        }
+        store.saveSources(all); refresh()
+        message = "已导入 $added 个书源（共 ${report.total} 条 · 有效规则 ${report.mapped} 条）"
     }
 
     fun exportSources(): String = JSONArray().apply {

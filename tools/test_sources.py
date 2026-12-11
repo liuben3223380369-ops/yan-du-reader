@@ -99,9 +99,11 @@ def main():
             if f.endswith(".kt"):
                 all_kt += open(os.path.join(base, f), encoding="utf-8").read()
     # 允许 OPDS 目录里的官方域名，禁止出现任何「小说站抓取规则」字段组合
-    check("bookSourceUrl" not in all_kt.replace(
-        open(os.path.join(SRC, "source", "SourceEngine.kt"), encoding="utf-8").read(), ""),
-        "除导入兼容映射外不出现预置书源规则字段")
+    # 兼容层读取 bookSourceUrl 等字段名是正常解析行为；要禁的是「把规则/地址写死」
+    check("cdn.jsdelivr.net/gh" not in all_kt and "tickmao/Novel" not in all_kt,
+          "源码不含任何书源订阅地址")
+    check('listOf("http' not in all_kt and 'arrayOf("http' not in all_kt,
+          "源码不含硬编码书源站点清单")
     check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")),
           "无 assets 目录，APK 不携带书籍正文")
     check("importBytes" in src("format/BookImporter.kt"), "网络下载可走同一导入链路")
@@ -111,7 +113,7 @@ def main():
 
     print("F. 版本与文档口径")
     g = read("app/build.gradle.kts")
-    check('versionName = "3.1.0"' in g and "versionCode = 11" in g, "版本 3.1.0 / 11")
+    check('versionName = "3.2.0"' in g and "versionCode = 12" in g, "版本 3.2.0 / 12")
     r = read("README.md")
     check("## v3.1.0" in r, "README 有 v3.1.0 章节")
     check("侵犯著作权罪" in r or "获刑" in r, "README 如实写明判例风险")

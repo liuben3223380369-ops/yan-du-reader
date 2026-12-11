@@ -394,3 +394,96 @@ private fun OpdsBrowseSheet(
         }
     }
 }
+
+/**
+ * 链接 / 文本 / 文件三合一导入。
+ * 用户主动粘贴 URL 才下载；应用不预置任何订阅地址、不自动导入、不缓存下载内容。
+ * 导入结果诊断直接展示在同一对话框里，不静默假装成功。
+ */
+@Composable
+fun SourceImportDialog(
+    state: ReaderState,
+    scope: CoroutineScope,
+    onDismiss: () -> Unit
+) {
+    val ctx = LocalContext.current
+    var text by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    val filePick = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        uri ?: return@rememberLauncherForActivityResult
+        val t = safe("SourceFilePick", "") {
+            ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+        }
+        if (t.isNotBlank()) text = t
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) { state.importReport = null; onDismiss() } },
+        title = { Text("导入书源", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                Text("粘贴 https 直链、legado:// 导入链接，或直接粘贴书源 JSON。\n"
+                    + "也可以从本地文件读取。应用不预置任何书源与内容。",
+                    fontSize = 11.sp, lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 200.dp),
+                    placeholder = { Text("https://…/full.json 或 legado://import/…?src=… 或 [ {…} ]",
+                        fontSize = 11.sp) },
+                    maxLines = 8, textStyle = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = {
+                        filePick.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    }) { Text("从文件读取", fontSize = 11.sp) }
+                    TextButton(onClick = { text = ""; state.importReport = null }) {
+                        Text("清空", fontSize = 11.sp)
+                    }
+                }
+                if (busy) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("下载 / 解析中，大文件可能需要几秒…", fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val r = state.importReport
+                if (r != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (r.ok) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.errorContainer
+                        )
+                    ) {
+                        Text(r.summary(), modifier = Modifier.padding(12.dp),
+                            fontSize = 11.sp, lineHeight = 17.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = text.isNotBlank() && !busy,
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        state.importFrom(text.trim())
+                        busy = false
+                    }
+                }
+            ) { Text(if (busy) "处理中…" else "下载并导入", fontSize = 12.sp) }
+        },
+        dismissButton = {
+            TextButton(onClick = { state.importReport = null; onDismiss() }) {
+                Text("关闭", fontSize = 12.sp)
+            }
+        }
+    )
+}

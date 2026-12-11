@@ -91,6 +91,8 @@ jobs:
           python3 tools/test_formats.py
           echo "== v3.1.0 书源能力回归（四级体检 / 公版 OPDS / 空壳合规）=="
           python3 tools/test_sources.py
+          echo "== v3.2.0 链接导入与 legado 全格式兼容回归 =="
+          python3 tools/test_compat.py
           echo "== 签名校验 =="
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null || \
@@ -100,18 +102,19 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.1.0-${{ github.run_number }}
-          name: 砚读 v3.1.0 · 书源体检 + 公版书库 (build ${{ github.run_number }})
+          tag_name: v3.2.0-${{ github.run_number }}
+          name: 砚读 v3.2.0 · 链接导入 + 完整书源格式兼容 (build ${{ github.run_number }})
           body: |
-            用户要求「搜索公开书源仓库、验证可用后一起打包」。联网核实后**没有这么做**，理由如实写在下面；本版把「验证书源可用」做成了运行时能力，并补上一条合法可用的在线书库链路。这不是残缺，是边界。
-            · 【为什么不打包公开书源仓库】书源规则本质是「预设抓取规则的深度链接指令包」。Legado（gedoor/legado，47k star）原仓库已清空只剩公告，作者 2026-01 因侵犯著作权罪获刑 2 年、合伙人 1 年 9 个月；检方通报近 4000 部独家授权作品被侵权，明确「只提供书源、自己不存一本书」仍可按侵犯著作权罪追究。社区自己也在说书源越囤越失效、「第一步不是加，是减」。把这类规则预置进 APK 并分发，是有明确刑事判例的风险行为，砚读从 v1 起就把「空壳、不预置书源与内容」写成合规底线。
-            · 【也不宣称「已验证可用」】构建环境的出口网关对外部站点一律 403（policy_default_denied），本环境无法对任何外部源做真实连通性验证；况且书源随站点改版随时失效，打包时的「验证过」没有意义。所以验证放在用户设备上做。
-            · 【书源体检 · 运行时四级探测】SourceValidator：连通 → 搜索出条目 → 目录出章节 → 正文非空，并发、单源 8s 超时、耗时统计、0–100 健康度写回、一键禁用完全失效源、导出体检报告。发现页与「我的 → 内容与书源」都能进。只检测用户自己导入的源，文件里不含任何站点地址。
-            · 【公版书库 · 合法在线链路】OpdsCatalog：Atom/OPDS 1.x + OPDS 2.0 JSON 解析、entry / acquisition / subsection / next / search、XXE 防护、目录自检、下载格式兜底（HTML 落地页不会当小说入库）。内置 5 个**公共领域 / 开放获取**官方目录（Project Gutenberg、Standard Ebooks、Feedbooks 公版区、Internet Archive BookServer、Open Library），**默认全部关闭**、不自动联网、可改地址、可逐目录自检；下载的 EPUB 走 importBytes 进现有导入链路，直接进书架。
-            · 仍是空壳：APK 不携带任何书籍正文、不预置任何第三方小说站抓取规则、不预置书源 JSON。CI 空壳扫描与 tools/test_sources.py 断言这一点。
-            · CI 新增 tools/test_sources.py：四级评分等价、5 个公版目录域名白名单、盗版站标识排除、默认关闭、XXE 防护、下载兜底、无 assets、README 判例口径，全部 PASS；原有字符守恒 / 动态布局 / Shell / v3.0 能力回归继续 PASS。
+            用户给了书源订阅链接，问「为什么无法导入」，随后要求「给出链接就可以导入，完全版本格式支持导入和使用」。这一版把两件事都做完了，并且不预置任何订阅地址。
+            · 【链接直接导入】SourceImportDialog 接受 https 直链、legado://import/...?src=<url> 导入链接、粘贴 JSON 文本、或从本地文件读取；用户主动粘贴才下载，20MB 上限、不落盘、不缓存、不进 APK。发现页与「我的 → 内容与书源」都能进。
+            · 【为什么之前 382 条全是空壳】旧 importer 只读 search/info/toc/content，而订阅文件 382 条全部用 ruleSearch/ruleBookInfo/ruleToc/ruleContent（另有 34 条用 searchRule/tocRule 别名），字段映射命中 0 条，却仍提示「已导入 382 个书源」——静默骗人。现在三套别名全认，并把 baseUrl 的 # 后缀、enabled=false、动态 header、登录态逐条诊断出来。
+            · 【完整规则方言】RuleEvaluator 重写：class.x / id.x / tag.a.0 数字索引 / [!0,-1] 排除 / [attr=value] 属性选择器 / 自闭合标签(meta,img,link) / @html / || 择优 / && 拼接 / ##正则##替换 / {{$.a..b}} 递归 JSONPath 插值 / 裸 JS 片段 / @js: 多行脚本 / JSON 对象字段直取(chapterName:"title") / JS 产出的 JSON 数组自动展开成书单与目录。
+            · 【java.* 运行时】LegadoJava 以纯 JS 函数提供 getString / getElements(.text/.attr/.html) / ajax / put / get / md5Encode / base64 / aesBase64DecodeToString / timeFormat / toNumChapter 等通用运算。ClassShutter 仍全禁，JS 碰不到任何 Java 类、文件、进程；java.ajax 只 GET、1MB 上限、不读写 Cookie、不注入登录态；getCookie / startBrowser / 登录态一律返回空。AES/MD5 只是标准密码学原语，不针对任何站点做专用破解，不实现 DRM、验证码与反爬绕过。
+            · 【不静默】ImportReport 显示总条数 / 成功映射 / 含 JS / 含 java.* / 需登录态 / 降级说明，不再假装「全部可用」。导入后仍建议跑一次「书源体检」四级探测——书源随站点改版失效，打包时无法替用户验证。
+            · 【合规边界不变】不预置书源、不预置书籍、不预置订阅地址、不自动导入、不缓存下载内容。用户导入什么、在哪些站点上使用，由用户自行负责；应用只提供通用解析能力。
+            · CI 新增 tools/test_compat.py：三套别名映射、链接语义、规则方言字面、java 桥与安全边界、引擎接线、空壳合规、版本口径全部 PASS；原有字符守恒 / 动态布局 / Shell / v3.0 / v3.1 回归继续 PASS。
 
-            历史：v3.0.0 未实现能力补齐 + R8 + 仪器测试；v2.0.0 Android 16 全屏 + 分级卡片架构；v1.5.0 主流阅读器布局对标。
+            历史：v3.1.0 运行时书源体检 + 公版 OPDS 书库；v3.0.0 未实现能力补齐 + R8；v2.0.0 Android 16 全屏 + 分级卡片架构；v1.5.0 主流阅读器布局对标。
             合规：只借鉴信息架构与交互范式，不移植 GPL/AGPL 代码、不复制美术资产与 Logo、不预置书源与内容、不预置非自由字体。
             应用不预置任何书源与小说内容。
           files: |

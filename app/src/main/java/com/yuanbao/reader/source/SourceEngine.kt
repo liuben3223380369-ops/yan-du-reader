@@ -53,10 +53,11 @@ class SourceEngine(
         }
     }
 
-    private fun url(template: String, key: String): String {
+    private fun url(template: String, key: String, page: Int = 1): String {
         val enc = try { URLEncoder.encode(key, "UTF-8") } catch (e: Exception) { key }
-        return template.replace("{key}", enc).replace("{{key}}", enc)
-            .replace("{page}", "1").replace("{{page}}", "1")
+        // 必须先替换双花括号：否则 "{key}" 会先把 "{{key}}" 破坏成 "{enc}"
+        return template.replace("{{key}}", enc).replace("{key}", enc)
+            .replace("{{page}}", page.toString()).replace("{page}", page.toString())
     }
 
     private fun ctxOf(html: String, url: String, source: BookSource) =
@@ -73,7 +74,7 @@ class SourceEngine(
                     val u = RuleEvaluator.resolve(url(s.searchUrl, keyword), s.baseUrl)
                     val html = fetch(u, s)
                     val r = s.search
-                    val blocks = RuleEvaluator.selectList(r.bookList, html)
+                    val blocks = RuleEvaluator.blocksFor(r.bookList, html, u)
                     val books = blocks.mapNotNull { block ->
                         val c = ctxOf(block, u, s)
                         val name = RuleEvaluator.eval(r.name, c).trim()
@@ -107,7 +108,7 @@ class SourceEngine(
         var page = 0
         while (next.isNotBlank() && page < 20 && seen.add(next)) {
             val html = try { fetch(RuleEvaluator.resolve(next, s.baseUrl), s) } catch (e: Exception) { break }
-            val blocks = RuleEvaluator.selectList(r.chapterList, html)
+            val blocks = RuleEvaluator.blocksFor(r.chapterList, html, next)
             for (b in blocks) {
                 val c = ctxOf(b, next, s)
                 val title = RuleEvaluator.eval(r.chapterName, c).trim()
@@ -125,11 +126,13 @@ class SourceEngine(
 
     suspend fun content(chapter: Chapter, source: BookSource? = null, rules: List<ReplaceRule> = emptyList()): String =
         withContext(Dispatchers.IO) {
-            val s = source ?: store.sources().firstOrNull { it.id.isNotBlank() }
+            val s = source ?: store.sources().firstOrNull { it.enabled }
             if (s == null || chapter.url.isBlank()) return@withContext ""
-            val html = fetch(RuleEvaluator.resolve(chapter.url, s.baseUrl), s)
+            // toc() 里 chapterUrl 规则已求值，这里 chapter.url 就是可请求的地址
+            val resolved = RuleEvaluator.resolve(chapter.url, s.baseUrl)
+            val html = fetch(resolved, s)
             val r = s.content
-            val c = ctxOf(html, chapter.url, s)
+            val c = ctxOf(html, resolved, s)
             if (r.init.isNotBlank()) RuleEvaluator.eval(r.init, c)
             val raw = RuleEvaluator.eval(r.content, c).ifBlank { ContentPipeline.extractBody(html) }
             ContentPipeline.purify(raw, rules, "source", s.id)
@@ -159,40 +162,15 @@ class SourceEngine(
         return SwitchResult(matches, old.size, candidates.size, targetIndex)
     }
 
-    /** 兼容导入：只映射公开 JSON 字段语义，不引用任何参考实现的包名或类名。 */
-    fun importSources(json: String): List<BookSource> {
-        val arr = try {
-            val t = json.trim()
-            if (t.startsWith("[")) org.json.JSONArray(t)
-            else org.json.JSONArray().put(JSONObject(t))
-        } catch (e: Exception) { return emptyList() }
-        return (0 until arr.length()).mapNotNull { i ->
-            val o = arr.optJSONObject(i) ?: return@mapNotNull null
-            fun rule(key: String) = (o.optJSONObject(key) ?: JSONObject()).let { rr ->
-                RuleSet(
-                    bookList = rr.optString("bookList"), name = rr.optString("name"),
-                    author = rr.optString("author"), intro = rr.optString("intro"),
-                    coverUrl = rr.optString("coverUrl"), kind = rr.optString("kind"),
-                    lastChapter = rr.optString("lastChapter"), bookUrl = rr.optString("bookUrl"),
-                    tocUrl = rr.optString("tocUrl"), chapterList = rr.optString("chapterList"),
-                    chapterName = rr.optString("chapterName"), chapterUrl = rr.optString("chapterUrl"),
-                    nextTocUrl = rr.optString("nextTocUrl"), content = rr.optString("content"),
-                    replaceRegex = rr.optString("replaceRegex"), init = rr.optString("init")
-                )
-            }
-            val searchRule = o.optJSONObject("search") ?: JSONObject()
-            BookSource(
-                name = o.optString("bookSourceName").ifBlank { o.optString("name") },
-                group = o.optString("bookSourceGroup").ifBlank { "导入" },
-                baseUrl = o.optString("bookSourceUrl").ifBlank { o.optString("baseUrl") },
-                searchUrl = o.optString("searchUrl"),
-                exploreUrl = o.optString("exploreUrl"),
-                headersJson = o.optJSONObject("header")?.toString() ?: o.optString("header", "{}"),
-                search = rule("search").copy(bookList = searchRule.optString("bookList", rule("search").bookList)),
-                info = rule("info"), toc = rule("toc"), content = rule("content")
-            )
-        }
-    }
+    /**
+     * 兼容导入：同时认砚读原生字段与 legado 通用书源字段（ruleSearch / searchRule /
+     * ruleToc / tocRule / ruleContent / contentRule / ruleBookInfo），只映射公开 JSON 语义，
+     * 不引用任何参考实现的包名或类名。完整诊断见 [SourceCompat.ImportReport]。
+     */
+    fun importSources(json: String): List<BookSource> = SourceCompat.parse(json).first
+
+    fun importWithReport(json: String, label: String = "粘贴文本") =
+        SourceCompat.parse(json, label)
 }
 
 data class SwitchResult(

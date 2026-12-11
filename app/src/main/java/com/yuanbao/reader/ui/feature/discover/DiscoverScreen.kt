@@ -60,28 +60,12 @@ import org.json.JSONObject
 fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope) {
     var keyword by remember { mutableStateOf("") }
     var showImport by remember { mutableStateOf(false) }
-    var importText by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var showProbe by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
 
     if (showImport) {
-        AlertDialog(
-            onDismissRequest = { showImport = false },
-            confirmButton = {
-                TextButton(onClick = { state.importSources(importText); showImport = false }) { Text("导入") }
-            },
-            dismissButton = { TextButton(onClick = { showImport = false }) { Text("取消") } },
-            title = { Text("导入书源 JSON") },
-            text = {
-                OutlinedTextField(
-                    value = importText, onValueChange = { importText = it },
-                    modifier = Modifier.heightIn(min = 140.dp).fillMaxWidth(),
-                    placeholder = { Text("粘贴书源数组；仅用于公版书、开放获取与自有资源") },
-                    maxLines = 8
-                )
-            }
-        )
+        SourceImportDialog(state, scope, onDismiss = { showImport = false })
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
