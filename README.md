@@ -10,7 +10,56 @@
 
 全新独立的 Android 阅读器工程，Kotlin + Jetpack Compose，从零实现，不复制任何 GPL / AGPL 项目源码。
 
-**当前版本 v4.2.0 / versionCode 15**：P0 主干 + P1–P5 主体能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + 全量技术能力不折扣 + 红色合规免责 + 真机 UX 修复 + **动态化与健壮性重构（纯追加流式 / 可取消并发 / 运行时判定 / 自愈）**，CI 同时产出 debug 与 release 双包（提供 secrets 时自动使用使用者正式私钥）。
+**当前版本 v4.3.0 / versionCode 16**：P0 主干 + P1–P5 主体能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + 全量技术能力不折扣 + 红色合规免责 + 真机 UX 修复 + 动态化健壮性重构 + **搜索链路按公开实现重写（AnalyzeUrl / 窗口调度 / 逐源诊断）**，CI 同时产出 debug 与 release 双包（提供 secrets 时自动使用使用者正式私钥）。
+
+## v4.3.0 · 仔仔细细拉取公开项目后重写搜索链路
+
+真机截图：搜「同时」，**278 个源、已到 45 秒上限、已完成 277/278、命中 0 本**。用户要求「仔仔细细拉取研究公开项目中人家是怎么做的」。这一版先拉源码，再改代码。
+
+### 实际拉取与精读
+
+| 仓库 / 资料 | 看了什么 |
+|---|---|
+| `hehecat/reader` | `service/search/engine.rs`(773) / `extract.rs`(690) / `api/search.rs`(1136) / `rank.rs` / `parser/rule/*`；把 Legado 书源规则搬进单容器的 Rust 实现 |
+| `LegadoTeam/legado`、`lnreader/lnreader`、`XIU2/Yuedu` | 源码树与书源合集 |
+| Legado DeepWiki「Book Search」、`SearchModel.kt`、规则语法文档等 15 篇 | 交叉核对并发、超时、范围、去重、AnalyzeUrl/AnalyzeRule |
+
+### 人家怎么做的（对照我们）
+
+| 项 | Legado | hehecat/reader | 砚读 v4.2（错） | 砚读 v4.3 |
+|---|---|---|---|---|
+| 并发 | `threadCount` 默认 **32**，`flatMapMerge` | 默认 **24**，clamp 1–128 | 12 | **24**，可调 1–128 |
+| 单源超时 | **30s** | HTTP 15s + **端到端 60s deadline** | **8s** | **20s**，可调 3–120s |
+| 总策略 | 全量启用源 + 分组 `SearchScope` | **窗口分批** + SSE 流式 + 早停 | 一次铺 278 个 + **45s 砍批** | 每批 24 个 +「继续下一批」 |
+| 排序 | 相关性 / 分组 | **成功率 / 平均延迟**（未测源先试） | 仅 health 降序 | 成功率 / 延迟 / health |
+| 失败可见 | 调试页逐源错误码 | 每次记录 outcome 写回统计 | 只有一句「本轮没有命中结果」 | **逐源诊断 8 态** |
+| URL | `AnalyzeUrl` 的 `getAbsoluteURL` | `Url::join` 语义 | `substringBeforeLast("/")` | `AnalyzeUrl.absolute` |
+| 规则 | `AnalyzeRule` 支持 `\|\|` 回退 | 同 | **未实现 `\|\|`** | 支持 `\|\|` / `&&` |
+| 缓存 | — | **10 分钟结果缓存** + 600s 失效跳过 | 无 | 已实现 |
+
+**一句话对照**：Legado 默认 **32 并发 / 单源 30s**，hehecat 默认 **24 并发 / 15s HTTP + 60s 端到端**，而砚读 v4.2 是 12 并发 / 8s / 45s 砍批。
+
+hehecat 源码里一句注释直接判了我们的死刑：`45s 会把量产 ~40~48s 的 12 个源整体截断（命中 111 → 99），60s 只截断 110s 级尾部源`。我们把单源压到 8s、整批压到 45s，等于把正常源全杀了。
+
+### 0 命中的三个确凿根因（不是网络，是代码）
+
+1. **相对 URL 拼错**。`resolve()` 对 `api/search?keywords=...` 这类无前导 `/` 的地址用 `base.substringBeforeLast("/")` 拼接：`https://ubook.reader.qq.com` → `https:/` → 实际请求 `https://api/search?...`。用户那份 382 条书源里大量用这种写法（QQ阅读、海马等）。
+2. **`\|\|` 回退没实现**。海马类 `class.SHsectionThree-middle.1@tag.p\|\|class.SHsectionThree-middle.0@tag.p` 被当单个选择器，必然 0 条。
+3. **编排参数与开源实现相反**，且没有诊断，用户完全看不到断在哪。
+
+### 这一版落到工程
+
+- **新增 `AnalyzeUrl.kt`**：`<js>…</js>` / `@js:` URL 规则、`{{key}}/{{page}}/{{js}}` 展开、`<a,b,c>` 页码数组、`,{...}` URL 后缀（method / body / headers / charset / retry / js / bodyJs）、相对路径按 `URI.join` 语义绝对化（兼容 base 带 `#fragment`）。`RuleEvaluator.resolve` 统一委托它。
+- **规则层**：`blocksFor` 支持 `\|\|` 回退与 `&&` 拼接；`bookUrl` 为空回退响应 URL；`coverUrl` 绝对化。
+- **编排层**：`SearchConfig`（24 并发 / 20s / 每批 24 / 精确模式）；按成功率-延迟排序的窗口调度与「继续下一批」；10 分钟结果缓存；连败 3 次 600s 降权跳过；统计写回 `health`；无 `{{key}}` 时按书名/作者本地筛选；归一化去重（全角转半角）；精确模式走等值匹配。
+- **诊断层**：每源发 `Diag`（OK / CACHE / EMPTY / RULE / HTTP / TIMEOUT / URL / SKIPPED）带耗时与原因；分类页「诊断」面板逐条列出；空结果时顶部直接给「规则未命中 X / 请求失败 Y / 超时 Z」摘要；「设置」面板并发/超时/每批/精确模式即时生效。
+- **保留**：v4.2 纯追加流式（结果先到先显示）、v4.1 书源列表与一键删失效、分级红色警示、v4.0 全量能力与 7 条免责。
+
+### 验证
+
+`tools/test_search.py` 覆盖 URL 拼接的算法等价（4 组用例）、`\|\|` 回退、本地筛选、去重、窗口排序，以及全部静态契约；原有 9 套回归继续 PASS。CI 编译 debug / release / androidTest 三产物。
+
+**不粉饰的边界**：Legado 的 QuickJS / WebView / CookieJar / 登录 UI / 并发率 `concurrentRate` 滑窗、hehecat 的浏览器反爬求解与 DoH 钉扎仍不在本工程；书源本身会随站点改版失效，诊断里标 `RULE` 的源需你自己更新规则或换源。应用不预置任何书源、订阅地址、书籍正文、账号凭证或模型权重。
 
 ## v4.2.0 · 动态化与健壮性重构
 

@@ -233,7 +233,7 @@ def main():
     check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")), "无 assets 目录")
     check("DRM" in lj or "DRM" in compat, "文档明确不实现 DRM")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.2.0"' in g and "versionCode = 15" in g, "版本 4.2.0 / 15")
+    check('versionName = "4.3.0"' in g and "versionCode = 16" in g, "版本 4.3.0 / 16")
     r = read("README.md")
     check("## v3.2.0" in r, "README 有 v3.2.0 章节")
 

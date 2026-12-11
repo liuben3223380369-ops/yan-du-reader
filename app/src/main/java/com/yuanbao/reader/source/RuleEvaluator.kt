@@ -319,7 +319,19 @@ object RuleEvaluator {
             val produced = JsSandbox.eval(script, html, baseUrl, vars)
             return selectList("", produced)
         }
-        return selectList(t, html)
+        // v4.3：legado 规则 `A||B` 表示回退、`A&&B` 表示拼接。
+        // 之前直接把整串丢给 selectList 当单个选择器，海马类书源必然 0 条。
+        val and = t.split("&&").map { it.trim() }.filter { it.isNotEmpty() }
+        val merged = mutableListOf<String>()
+        for (part in and) {
+            var got: List<String> = emptyList()
+            for (alt in part.split("||").map { it.trim() }.filter { it.isNotEmpty() }) {
+                got = selectList(alt, html)
+                if (got.isNotEmpty() && !(got.size == 1 && got[0] == html)) break
+            }
+            merged.addAll(got)
+        }
+        return merged.ifEmpty { listOf(html) }
     }
 
     /** 返回规则命中的原始块列表，供书源逐块解析 name / author / url 等字段。 */
@@ -575,17 +587,12 @@ object RuleEvaluator {
         .replace(Regex("\n{3,}"), "\n\n")
         .trim()
 
-    fun resolve(url: String, base: String): String {
-        if (url.startsWith("http://") || url.startsWith("https://")) return url
-        if (url.startsWith("//")) return "https:$url"
-        if (url.startsWith("/")) {
-            return try {
-                val u = java.net.URI(base)
-                "${u.scheme}://${u.authority}$url"
-            } catch (e: Exception) { url }
-        }
-        return base.substringBeforeLast("/", base) + "/" + url.removePrefix("./")
-    }
+    /**
+     * v4.3：之前用 `base.substringBeforeLast("/")` 拼无前导斜杠的相对地址，
+     * `https://host` 会被截成 `https:/` → `https://api/search?...`，是 0 命中根因。
+     * 统一委托 AnalyzeUrl.absolute（URI.join 语义，兼容 base 带 #fragment）。
+     */
+    fun resolve(url: String, base: String): String = AnalyzeUrl.absolute(url, base)
 }
 
 /** 简繁转换：常用字映射表（可后续扩展为全量表），双向可逆。 */

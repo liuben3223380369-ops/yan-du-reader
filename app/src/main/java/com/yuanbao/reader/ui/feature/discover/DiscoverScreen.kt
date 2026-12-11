@@ -47,6 +47,8 @@ import com.yuanbao.reader.R
 import com.yuanbao.reader.content.ContentPipeline
 import com.yuanbao.reader.model.*
 import com.yuanbao.reader.source.SearchEvent
+import com.yuanbao.reader.source.SearchConfig
+import com.yuanbao.reader.source.DiagRow
 import com.yuanbao.reader.source.SourceEngine
 import com.yuanbao.reader.store.Store
 import com.yuanbao.reader.sync.SyncFactory
@@ -66,12 +68,78 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
     var showProbe by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
     var showSources by remember { mutableStateOf(false) }
+    var showDiag by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var confirmClean by remember { mutableStateOf(false) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
+    var config by remember { mutableStateOf(SearchConfig()) }
+    var nextOffset by remember { mutableStateOf(0) }
+    var hasMore by remember { mutableStateOf(false) }
+    var remaining by remember { mutableStateOf(0) }
+    val diagRows = remember { mutableStateListOf<DiagRow>() }
     val deadCount = state.deadSourceIds().size
+
+    /** 一批搜索。append=true 时保留已有卡片，用于「继续下一批」。 */
+    fun runSearch(offset: Int, append: Boolean) {
+        if (searching) return
+        searching = true
+        if (!append) {
+            state.hits.clear(); state.hitKeys.clear(); state.sourceStatus.clear()
+            diagRows.clear(); nextOffset = 0; hasMore = false; remaining = 0
+            state.searchDone = 0; state.searchHits = 0; state.searchNote = ""
+        }
+        state.searchTotal = config.windowSize
+        searchJob = scope.launch {
+            // 宽松整批兜底：单源已有 withTimeout，这里只防极端挂死；不再有固定 45s 砍批
+            val cap = config.sourceTimeoutMs * 2 + 30_000L
+            val finished = withTimeoutOrNull(cap) {
+                state.engine.search(keyword, state.sources, config.copy(offset = offset))
+                    .collect { ev ->
+                        when (ev) {
+                            is SearchEvent.Result -> {
+                                ev.books.forEach { b ->
+                                    val k = ev.sourceId + "|" + b.sourceUrl + "|" + b.name
+                                    if (!state.hitKeys.contains(k)) {
+                                        state.hitKeys.add(k)
+                                        state.hits.add(SearchHit(k, ev.name, b, ev.costMs))
+                                    }
+                                }
+                                state.sourceStatus[ev.sourceId] = "${ev.books.size} 条 · ${ev.costMs}ms"
+                            }
+                            is SearchEvent.Failed ->
+                                state.sourceStatus[ev.sourceId] = "失败：${ev.reason}"
+                            is SearchEvent.Progress -> {
+                                state.searchDone = ev.done
+                                state.searchTotal = ev.total
+                                state.searchHits = ev.hits
+                                remaining = ev.remaining
+                            }
+                            is SearchEvent.Diag -> diagRows.add(
+                                DiagRow(ev.sourceId, ev.name, ev.state, ev.detail, ev.count, ev.costMs)
+                            )
+                            is SearchEvent.Done -> {
+                                state.searchNote = ev.reason
+                                hasMore = ev.hasMore
+                                nextOffset = ev.nextOffset
+                                remaining = ev.remaining
+                            }
+                        }
+                    }
+                true
+            }
+            if (finished == null) state.searchNote = "本批超时，已停止；可调大单源超时或减小每批源数"
+            searching = false
+        }
+    }
 
     if (showImport) {
         SourceImportDialog(state, scope, onDismiss = { showImport = false })
+    }
+    if (showDiag) {
+        SearchDiagSheet(diagRows, onDismiss = { showDiag = false })
+    }
+    if (showSettings) {
+        SearchSettingsSheet(config, onChange = { config = it }, onDismiss = { showSettings = false })
     }
     if (confirmClean) {
         AlertDialog(
@@ -112,48 +180,7 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
                         searchJob?.cancel()
                         searching = false
                         state.searchNote = "已停止"
-                        return@Button
-                    }
-                    val active = state.sources.filter { it.enabled && it.searchUrl.isNotBlank() }
-                    searching = true
-                    // 纯追加：不预铺任何占位，第一张卡片在第一个源返回时才出现
-                    state.hits.clear()
-                    state.hitKeys.clear()
-                    state.sourceStatus.clear()
-                    state.searchDone = 0
-                    state.searchTotal = active.size
-                    state.searchHits = 0
-                    state.searchNote = ""
-                    searchJob = scope.launch {
-                        // 45s 总看门狗：不管挂住多少个源，都不会让界面无限空转
-                        val finished = withTimeoutOrNull(45_000L) {
-                            state.engine.search(keyword, state.sources).collect { ev ->
-                                when (ev) {
-                                    is SearchEvent.Result -> {
-                                        ev.books.forEach { b ->
-                                            val k = ev.sourceId + "|" + b.sourceUrl + "|" + b.name
-                                            if (!state.hitKeys.contains(k)) {
-                                                state.hitKeys.add(k)
-                                                state.hits.add(SearchHit(k, ev.name, b, ev.costMs))
-                                            }
-                                        }
-                                        state.sourceStatus[ev.sourceId] = "${ev.books.size} 条 · ${ev.costMs}ms"
-                                    }
-                                    is SearchEvent.Failed ->
-                                        state.sourceStatus[ev.sourceId] = "失败：${ev.reason}"
-                                    is SearchEvent.Progress -> {
-                                        state.searchDone = ev.done
-                                        state.searchTotal = ev.total
-                                        state.searchHits = ev.hits
-                                    }
-                                    is SearchEvent.Done -> state.searchNote = ev.reason
-                                }
-                            }
-                            true
-                        }
-                        if (finished == null) state.searchNote = "已到 45 秒上限，自动停止"
-                        searching = false
-                    }
+                    } else runSearch(0, false)
                 }
             ) { Text(if (searching) "停止" else "搜索") }
         }
@@ -163,6 +190,10 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
                 Text("书源 ${state.sources.size} 个 ›", fontSize = 12.sp)
             }
             TextButton(onClick = { showImport = true }) { Text("导入", fontSize = 12.sp) }
+            TextButton(onClick = { showDiag = true }) { Text("诊断", fontSize = 12.sp) }
+            TextButton(onClick = { showSettings = true }) { Text("设置", fontSize = 12.sp) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { showProbe = true }) { Text("体检", fontSize = 12.sp) }
             TextButton(onClick = { if (deadCount > 0) confirmClean = true
                 else state.message = "没有失效源，可先跑一次体检" }) {
@@ -173,6 +204,12 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
                     else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TextButton(onClick = { showLibrary = true }) { Text("公版书库", fontSize = 12.sp) }
+            if (hasMore && !searching) {
+                TextButton(onClick = { runSearch(nextOffset, true) }) {
+                    Text("继续下一批 ($remaining)", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary)
+                }
+            }
         }
         if (showProbe) {
             SourceProbeSheet(state, scope, onDismiss = { showProbe = false })
@@ -190,16 +227,23 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
         if (searching || state.searchNote.isNotBlank()) {
             val p = if (state.searchTotal > 0)
                 state.searchDone.toFloat() / state.searchTotal else 0f
-            LinearProgressIndicator(
-                progress = p,
-                modifier = Modifier.fillMaxWidth()
-            )
+            LinearProgressIndicator(progress = p, modifier = Modifier.fillMaxWidth())
             Text(
                 if (searching)
-                    "已完成 ${state.searchDone}/${state.searchTotal} 个源 · 命中 ${state.searchHits} 本 · 结果先到先显示"
-                else state.searchNote + " · 已完成 ${state.searchDone}/${state.searchTotal} · 命中 ${state.searchHits} 本",
+                    "本批 ${state.searchDone}/${state.searchTotal} · 命中 ${state.searchHits} 本 · 还剩 $remaining 个源 · 结果先到先显示"
+                else state.searchNote + " · 本批 ${state.searchDone}/${state.searchTotal} · 命中 ${state.searchHits} 本",
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (diagRows.isNotEmpty() && state.hits.isEmpty() && !searching) {
+                val byState = diagRows.groupBy { it.state }.mapValues { it.value.size }
+                Text(
+                    "逐源：规则未命中 ${byState["RULE"] ?: 0} · 请求失败 ${byState["HTTP"] ?: 0} · " +
+                        "超时 ${byState["TIMEOUT"] ?: 0} · URL 失败 ${byState["URL"] ?: 0} · " +
+                        "筛选后为空 ${byState["EMPTY"] ?: 0}，点「诊断」看每一条",
+                    fontSize = 10.sp, lineHeight = 15.sp,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
             Spacer(Modifier.height(6.dp))
         }
 
@@ -220,9 +264,9 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
                         Spacer(Modifier.height(6.dp))
                         if (state.sources.isNotEmpty()) {
                             Text(
-                                "很多源需要登录态或已改版。点「书源 N 个 ›」进列表，" +
-                                    "禁用不用的源或删除失效源，再搜会快很多；" +
-                                    "需要账号的源可在「我的 → 自有凭证」里手动录入。",
+                                "点「诊断」看每个源断在哪一步（规则 / 请求 / 超时 / 筛选）；" +
+                                    "点「书源 N 个 ›」可禁用不用的源或删除失效源；" +
+                                    "需要账号的源在「我的 → 自有凭证」里手动录入。",
                                 fontSize = 11.sp, lineHeight = 17.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

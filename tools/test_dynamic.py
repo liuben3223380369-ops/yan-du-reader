@@ -49,20 +49,21 @@ def main():
     check("state.hits.clear()" in dv and "state.sourceStatus.clear()" in dv,
           "新搜索清空，但不预铺任何占位")
     check("出结果就先显示" in dv, "空态文案体现「先到先显示」")
-    check("state.searchDone}/${state.searchTotal}" in dv, "进度独立计数，不占结果行")
+    check("本批 ${state.searchDone}/${state.searchTotal}" in dv, "进度独立计数，不占结果行")
     check("SearchEvent.Started" not in se and "SearchEvent.Started" not in dv,
           "删掉从未渲染的 Started 死事件")
 
     print("B. 并发可取消、不会挂住线程池")
     for k in ["Channel<BookSource>", "ch.trySend(it)", "ch.close()",
-              "minOf(12, total)", "repeat(workers)", "coroutineScope",
-              "withTimeout(8_000L)", "for (s in ch)"]:
+              "config.concurrency.coerceIn(1, 128)", "repeat(workers)", "coroutineScope",
+              "withTimeout(config.sourceTimeoutMs)", "for (s in ch)",
+              "SearchConfig(", "orderSources", "resultCache"]:
         check(k in se, f"SourceEngine: {k}")
     check("gate.acquire()" not in se and "Semaphore(" not in se,
           "不再有不可取消的阻塞许可获取")
-    check("send(SearchEvent.Done(" in se, "全部 worker 结束才发 Done")
-    check("withTimeoutOrNull(45_000L)" in dv and "searchJob?.cancel()" in dv,
-          "45s 看门狗 + 随时可停仍在")
+    check("send(SearchEvent.Done(" in se, "全部 worker 结束才发 Done（带 hasMore/nextOffset）")
+    check("config.sourceTimeoutMs * 2" in dv and "searchJob?.cancel()" in dv,
+          "宽松整批兜底 + 随时可停仍在（不再有固定 45s 砍批）")
 
     print("C. 运行时动态判定，去死编码硬展示")
     g = read("app/build.gradle.kts")
@@ -112,12 +113,12 @@ def main():
     check("state.store.saveSources" not in ls, "列表页不直接写持久化")
 
     print("E. 版本与全量回归接线")
-    check('versionName = "4.2.0"' in g and "versionCode = 15" in g, "版本 4.2.0 / 15")
+    check('versionName = "4.3.0"' in g and "versionCode = 16" in g, "版本 4.3.0 / 16")
     w = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_dynamic.py" in w, "CI 跑动态化回归")
-    check("tag_name: v4.2.0-" in w, "CI 发布 tag 已升级")
+    check("tag_name: v4.3.0-" in w, "CI 发布 tag 已升级")
     r = read("README.md")
-    check("## v4.2.0" in r and "当前版本 v4.2.0 / versionCode 15" in r,
+    check("## v4.3.0" in r and "当前版本 v4.3.0 / versionCode 16" in r,
           "README 记录本次重构")
 
     if fails:

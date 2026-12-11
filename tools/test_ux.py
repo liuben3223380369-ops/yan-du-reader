@@ -52,25 +52,27 @@ def main():
 
     print("B. 搜索十分钟无结果：并发、超时、看门狗、进度、可停止")
     se = src("source/SourceEngine.kt")
-    for k in ["withTimeout(8_000L)", "Channel<BookSource>", "repeat(workers)",
+    for k in ["config.sourceTimeoutMs", "Channel<BookSource>", "repeat(workers)",
               "coroutineScope", "AtomicInteger", "SearchEvent.Progress", "trySend",
-              "sortedByDescending { it.health }", "minOf(12, total)"]:
+              "orderSources", "config.concurrency.coerceIn(1, 128)"]:
         check(k in se, f"SourceEngine: {k}")
     check("gate.acquire()" not in se and "Semaphore" not in se,
           "去掉不可取消的阻塞 acquire / Semaphore")
-    check("data class Progress(val done: Int, val total: Int, val hits: Int)" in se,
-          "进度事件带 已完成/总数/命中数")
+    check("SearchEvent.Diag" in se and "SearchConfig(" in se,
+          "新增逐源诊断与可配置并发/超时/窗口")
+    check("data class Progress(val done: Int, val total: Int, val hits: Int, val remaining: Int = 0)" in se,
+          "进度事件带 已完成/总数/命中数/剩余")
     js = src("source/JsSandbox.kt")
     check("newFixedThreadPool(4)" in js, "JS 沙箱从单线程改为 4 线程")
     check("timeoutMs: Long = 900" in js, "单条 JS 超时从 1500ms 降到 900ms")
     dv = src("ui/feature/discover/DiscoverScreen.kt")
-    for k in ["withTimeoutOrNull(45_000L)", "searchJob?.cancel()", "DisposableEffect",
-              "已完成 ${state.searchDone}/${state.searchTotal}", "\"停止\"",
-              "state.engine.search(keyword, state.sources).collect",
-              "is SearchEvent.Progress", "is SearchEvent.Done"]:
+    for k in ["config.sourceTimeoutMs * 2", "searchJob?.cancel()", "DisposableEffect",
+              "本批 ${state.searchDone}/${state.searchTotal}", "\"停止\"",
+              "state.engine.search(keyword, state.sources, config.copy(offset = offset))",
+              "is SearchEvent.Progress", "is SearchEvent.Done", "is SearchEvent.Diag"]:
         check(k in dv, f"DiscoverScreen: {k}")
     check("出结果就先显示" in dv, "结果仍先到先显示")
-    check("「书源 N 个 ›」进列表" in dv, "空态给出可操作建议")
+    check("「诊断」看每个源断在哪" in dv, "空态给出可操作建议（先看诊断）")
 
     print("C. 一键删除失效书源（真删除，不是只禁用）")
     ap = src("ui/state/AppState.kt")
@@ -117,13 +119,13 @@ def main():
 
     print("F. 版本与口径")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.2.0"' in g and "versionCode = 15" in g, "版本 4.2.0 / 15")
-    check("## v4.2.0" in red, "README 有 v4.2.0 章节")
+    check('versionName = "4.3.0"' in g and "versionCode = 16" in g, "版本 4.3.0 / 16")
+    check("## v4.3.0" in red, "README 有 v4.2.0 章节")
     w = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_ux.py" in w, "CI 跑真机 UX 回归")
     check("python3 tools/test_dynamic.py" in w, "CI 跑动态化回归")
     for f in ["tools/test_sources.py", "tools/test_compat.py", "tools/test_full.py"]:
-        check("4.2.0" in read(f), f"{f} 版本断言已同步")
+        check("4.3.0" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

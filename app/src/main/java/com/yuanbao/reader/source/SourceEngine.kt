@@ -17,6 +17,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
@@ -25,30 +27,69 @@ sealed class SearchEvent {
     /** 一个源出结果就发一次，界面 append 一张卡片；不预铺任何占位。 */
     data class Result(val sourceId: String, val name: String, val books: List<Book>, val costMs: Long) : SearchEvent()
     data class Failed(val sourceId: String, val name: String, val reason: String) : SearchEvent()
-    /** 每完成一个源就报一次，界面显示「已完成 X / Y · 命中 Z 本」。 */
-    data class Progress(val done: Int, val total: Int, val hits: Int) : SearchEvent()
-    data class Done(val reason: String = "完成") : SearchEvent()
+    /** 每完成一个源就报一次，界面显示「本批 X / Y · 命中 Z 本」。 */
+    data class Progress(val done: Int, val total: Int, val hits: Int, val remaining: Int = 0) : SearchEvent()
+    /** 逐源诊断：用户能看到「为什么 0 命中」，不再只有一句空态。 */
+    data class Diag(
+        val sourceId: String, val name: String, val state: String,
+        val detail: String, val count: Int, val costMs: Long
+    ) : SearchEvent()
+    data class Done(
+        val reason: String = "完成", val hasMore: Boolean = false,
+        val nextOffset: Int = 0, val remaining: Int = 0
+    ) : SearchEvent()
 }
 
-/** 书源编排层：并发流式搜索 → 详情 → 目录 → 正文 → 换源保进度。 */
+/**
+ * 搜索运行参数（v4.3 对齐 Legado `AppConfig.threadCount` 与 hehecat/reader SSE 调度）。
+ * 之前写死 12 并发 / 8s 单源 / 45s 总看门狗；实测人家量产源要 40~48s，
+ * 8s 会把几乎所有源判死，45s 又会把整批砍掉 —— 这是 0 命中的第二层原因。
+ */
+data class SearchConfig(
+    val concurrency: Int = 24,          // Legado 32 / hehecat 24 (clamp 1..128)
+    val sourceTimeoutMs: Long = 20_000L, // Legado 30s / hehecat 15s HTTP + 60s deadline
+    val windowSize: Int = 24,           // 一次只调度一个窗口，不再全量铺 278 个源
+    val offset: Int = 0,
+    val exact: Boolean = false          // 精确搜索：书名/作者归一化等值（Legado 精准搜索）
+)
+
+data class DiagRow(
+    val sourceId: String, val name: String, val state: String,
+    val detail: String, val count: Int, val costMs: Long
+)
+
+/** 单源运行统计：成功率 / 平均延迟 / 连败，用于窗口排序与失效降权。 */
+private data class SourceStat(
+    var attempts: Int = 0, var ok: Int = 0, var latencySum: Long = 0,
+    var consecutiveFail: Int = 0, var lastFailAt: Long = 0L
+)
+
+/** 书源编排层：窗口化流式搜索 → 详情 → 目录 → 正文 → 换源保进度。 */
 class SourceEngine(
     private val store: Store,
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 ) {
     /** 使用者自有凭证，由 AppContainer 注入；为空时不注入任何 Cookie。 */
     var vault: CredentialVault? = null
 
+    private val stats = java.util.concurrent.ConcurrentHashMap<String, SourceStat>()
+    /** 同 关键词+源 10 分钟结果缓存（hehecat search_cache 语义）。 */
+    private val resultCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Book>>>()
+    private val seenKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    @Volatile private var lastDiag = emptyList<DiagRow>()
+
+    fun diagnostics(): List<DiagRow> = lastDiag
+
     private fun headers(source: BookSource): MutableMap<String, String> {
-        val m = linkedMapOf<String, String>("User-Agent" to "YanDu/4.0 (Android)")
+        val m = linkedMapOf<String, String>("User-Agent" to "YanDu/4.3 (Android)")
         try {
             val o = JSONObject(source.headersJson.ifBlank { "{}" })
-            o.keys().forEach { m[it] = o.optString(it) }
+            o.keys().forEach { k -> m[k] = o.optString(k) }
         } catch (e: Exception) { }
-        // 只追加使用者手动录入、且按 host 隔离的凭证；不覆盖书源显式声明的同名头
         vault?.forUrl(source.baseUrl.ifBlank { source.searchUrl })?.let { (cookie, extra) ->
             if (cookie.isNotBlank() && !m.containsKey("Cookie")) m["Cookie"] = cookie
             extra.forEach { (k, v) -> if (!m.containsKey(k)) m[k] = v }
@@ -56,88 +97,256 @@ class SourceEngine(
         return m
     }
 
-    private suspend fun fetch(url: String, source: BookSource): String = withContext(Dispatchers.IO) {
-        val b = Request.Builder().url(url)
-        headers(source).forEach { (k, v) -> b.header(k, v) }
-        client.newCall(b.build()).execute().use { resp ->
-            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-            resp.body?.string() ?: ""
-        }
-    }
+    private suspend fun fetch(url: String, source: BookSource): String =
+        fetchRequest(UrlRequest(url = url), source).first
 
+    /** 支持 ,{...} URL 后缀：method / body / headers / charset / retry / bodyJs。 */
+    private suspend fun fetchRequest(req: UrlRequest, source: BookSource): Pair<String, String> =
+        withContext(Dispatchers.IO) {
+            var lastErr: Exception? = null
+            repeat(req.retry + 1) {
+                try {
+                    val b = Request.Builder().url(req.url)
+                    val h = headers(source).toMutableMap().apply { putAll(req.headers) }
+                    h.forEach { (k, v) -> if (k.isNotBlank()) b.header(k, v) }
+                    when (req.method) {
+                        "POST" -> b.post(
+                            (req.body ?: "").toRequestBody(
+                                (req.headers["Content-Type"] ?: "application/x-www-form-urlencoded; charset=${req.charset}")
+                                    .toMediaTypeOrNull()
+                            )
+                        )
+                        "HEAD" -> b.head()
+                        else -> b.get()
+                    }
+                    client.newCall(b.build()).execute().use { resp ->
+                        if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                        val bytes = resp.body?.bytes() ?: ByteArray(0)
+                        val cs = try { java.nio.charset.Charset.forName(req.charset) }
+                        catch (e: Exception) { Charsets.UTF_8 }
+                        var text = String(bytes, cs)
+                        req.bodyJs?.let { js ->
+                            text = JsSandbox.eval(js, text, req.url,
+                                mapOf("baseUrl" to req.url, "result" to text))
+                        }
+                        val finalUrl = resp.request.url.toString()
+                        return@withContext text to finalUrl
+                    }
+                } catch (e: Exception) {
+                    lastErr = e
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                }
+            }
+            throw lastErr ?: IllegalStateException("请求失败")
+        }
+
+    /** 保留旧模板函数（目录/正文仍用），URL 绝对化统一走 AnalyzeUrl。 */
     private fun url(template: String, key: String, page: Int = 1): String {
         val enc = try { URLEncoder.encode(key, "UTF-8") } catch (e: Exception) { key }
-        // 必须先替换双花括号：否则 "{key}" 会先把 "{{key}}" 破坏成 "{enc}"
         return template.replace("{{key}}", enc).replace("{key}", enc)
             .replace("{{page}}", page.toString()).replace("{page}", page.toString())
     }
 
-    private fun ctxOf(html: String, url: String, source: BookSource) =
-        EvalContext(html, url, mutableMapOf(), headers(source))
+    private fun ctxOf(html: String, url: String, source: BookSource, vars: Map<String, String> = emptyMap()) =
+        EvalContext(html, url, vars.toMutableMap(), headers(source))
+
+    /** 全角转半角 + 小写 + 去空白，用于本地筛选、精确匹配与去重。 */
+    private fun normalize(s: String): String = s.trim().lowercase().map { c ->
+        when {
+            c == '\u3000' -> ' '
+            c.code in 0xFF01..0xFF5E -> (c.code - 0xFEE0).toChar()
+            else -> c
+        }
+    }.joinToString("").filter { !it.isWhitespace() }
+
+    private fun successRate(id: String): Double {
+        val st = stats[id] ?: return -1.0
+        return if (st.attempts == 0) -1.0 else st.ok.toDouble() / st.attempts
+    }
+    private fun avgLatency(id: String): Long {
+        val st = stats[id] ?: return 3000L
+        return if (st.attempts == 0) 3000L else st.latencySum / st.attempts
+    }
+    /** 未测源先试（否则永远不知道好坏）→ 有成功率优先 → 全失败排后 → 延迟升序。 */
+    private fun orderSources(list: List<BookSource>): List<BookSource> =
+        list.sortedWith(compareBy<BookSource> {
+            val r = successRate(it.id)
+            when { r < 0 -> 1; r > 0 -> 0; else -> 2 }
+        }.thenByDescending { successRate(it.id) }
+         .thenBy { avgLatency(it.id) }
+         .thenByDescending { it.health })
 
     /**
-     * 流式并发搜索（v4.2 重构）。
+     * 窗口化流式搜索（v4.3，按 Legado SearchModel + hehecat SSE 调度重写）。
      *
-     * · Channel + 固定 12 个 worker 消费书源，不再为 324 个源各起一个协程；
-     *   之前用阻塞式许可获取，不可取消，collector 取消后仍可能挂住 IO 线程。
-     * · 单源 8s 硬超时；按 health 降序优先搜健康源。
-     * · 每个源结束即发 Progress，出结果立刻发 Result，界面 append，先到先显示。
-     * · coroutineScope 等全部 worker 结束再发 Done；外层 45s 看门狗在 UI 层。
+     * · 一次只调度 windowSize 个源，按成功率/延迟排序，Done 带 hasMore 可「继续下一批」；
+     * · 并发默认 24（Legado 32 / hehecat 24），单源 20s，无全局 45s 砍批；
+     * · AnalyzeUrl 处理相对路径 / ,{...} 后缀 / POST / charset / JS URL；
+     * · 逐源 Diag：OK / EMPTY / RULE / HTTP / TIMEOUT / CACHE / SKIPPED，界面可见；
+     * · 无 {{key}} 的书源按书名/作者本地筛选；精确模式走归一化等值；
+     * · 按 name+author 去重；bookUrl 为空回退响应 URL；coverUrl 绝对化；
+     * · 10 分钟结果缓存、连败 3 次 600s 内跳过、统计写回 health。
      */
-    fun search(keyword: String, sources: List<BookSource>): Flow<SearchEvent> = channelFlow {
-        val active = sources.filter { it.enabled && it.searchUrl.isNotBlank() }
-            .sortedByDescending { it.health }
-        val total = active.size
-        if (total == 0) {
+    fun search(
+        keyword: String, sources: List<BookSource>,
+        config: SearchConfig = SearchConfig()
+    ): Flow<SearchEvent> = channelFlow {
+        val all = orderSources(sources.filter { it.enabled && it.searchUrl.isNotBlank() })
+        val totalAll = all.size
+        if (totalAll == 0) {
             send(SearchEvent.Done("没有启用且带搜索地址的书源"))
             return@channelFlow
         }
+        val from = config.offset.coerceIn(0, totalAll)
+        val window = all.drop(from).take(config.windowSize)
+        val remaining = (totalAll - from - window.size).coerceAtLeast(0)
+        if (window.isEmpty()) {
+            send(SearchEvent.Done("没有更多书源了", false, from, 0))
+            return@channelFlow
+        }
+        seenKeys.clear()
+        lastDiag = emptyList()
+        val diag = java.util.Collections.synchronizedList(mutableListOf<DiagRow>())
         val ch = kotlinx.coroutines.channels.Channel<BookSource>(
             kotlinx.coroutines.channels.Channel.UNLIMITED
         )
-        active.forEach { ch.trySend(it) }
+        window.forEach { ch.trySend(it) }
         ch.close()
         val done = java.util.concurrent.atomic.AtomicInteger(0)
         val hits = java.util.concurrent.atomic.AtomicInteger(0)
-        fun report() = trySend(SearchEvent.Progress(done.get(), total, hits.get()))
+        fun report() = trySend(SearchEvent.Progress(done.get(), window.size, hits.get(), remaining))
+        fun addDiag(id: String, name: String, state: String, detail: String,
+                    count: Int, cost: Long) {
+            val row = DiagRow(id, name, state, detail, count, cost)
+            diag.add(row)
+            trySend(SearchEvent.Diag(row.sourceId, row.name, row.state, row.detail, row.count, row.costMs))
+        }
 
-        val workers = minOf(12, total)
+        val workers = config.concurrency.coerceIn(1, 128).coerceAtMost(window.size)
         kotlinx.coroutines.coroutineScope {
             repeat(workers) {
                 launch(Dispatchers.IO) {
                     for (s in ch) {
                         val t0 = System.currentTimeMillis()
+                        var state = "OK"
+                        var detail = ""
+                        var count = 0
                         try {
-                            kotlinx.coroutines.withTimeout(8_000L) {
-                                val u = RuleEvaluator.resolve(url(s.searchUrl, keyword), s.baseUrl)
-                                val html = fetch(u, s)
+                            kotlinx.coroutines.withTimeout(config.sourceTimeoutMs) {
+                                // 连败降权：hehecat 600s 失效快照语义
+                                val st0 = stats[s.id]
+                                if (st0 != null && st0.consecutiveFail >= 3 &&
+                                    System.currentTimeMillis() - st0.lastFailAt < 600_000L) {
+                                    state = "SKIPPED"; detail = "连败降权，10 分钟内跳过"
+                                    return@withTimeout
+                                }
+                                val cacheKey = s.id + "|" + keyword
+                                val cached = resultCache[cacheKey]
+                                if (cached != null && System.currentTimeMillis() - cached.first < 600_000L) {
+                                    val books = cached.second
+                                    count = books.size
+                                    state = "CACHE"; detail = "命中 10 分钟结果缓存"
+                                    if (books.isNotEmpty()) {
+                                        hits.addAndGet(books.size)
+                                        send(SearchEvent.Result(s.id, s.name, books, 0))
+                                    }
+                                    return@withTimeout
+                                }
+
+                                val req = AnalyzeUrl.build(s.searchUrl, keyword, 1, s.baseUrl, headers(s))
+                                if (req.url.isBlank() || !req.url.startsWith("http")) {
+                                    state = "URL"; detail = "URL 构造失败：${req.url.take(60)}"
+                                    return@withTimeout
+                                }
+                                val (html, finalUrl) = fetchRequest(req, s)
                                 val r = s.search
-                                val blocks = RuleEvaluator.blocksFor(r.bookList, html, u)
-                                val books = blocks.mapNotNull { block ->
-                                    val c = ctxOf(block, u, s)
+                                val vars = mapOf(
+                                    "key" to keyword, "page" to "1",
+                                    "baseUrl" to s.baseUrl, "src" to html
+                                )
+                                val blocks = RuleEvaluator.blocksFor(r.bookList, html, finalUrl, vars.toMutableMap())
+                                if (blocks.isEmpty() || (blocks.size == 1 && blocks[0] == html)) {
+                                    state = "RULE"
+                                    detail = "bookList 规则未命中（响应 ${html.length} 字符）"
+                                }
+                                var books = blocks.mapNotNull { block ->
+                                    val c = ctxOf(block, finalUrl, s, vars)
                                     val name = RuleEvaluator.eval(r.name, c).trim()
                                     if (name.isBlank()) return@mapNotNull null
+                                    val rawUrl = RuleEvaluator.eval(r.bookUrl, c).trim()
+                                    // legado getSearchItem：bookUrl 为空回退当前响应 URL
+                                    val bookUrl = if (rawUrl.isBlank()) finalUrl
+                                    else RuleEvaluator.resolve(rawUrl, finalUrl)
                                     Book(
                                         name = name,
                                         author = RuleEvaluator.eval(r.author, c).trim(),
-                                        cover = RuleEvaluator.resolve(RuleEvaluator.eval(r.coverUrl, c).trim(), u),
+                                        cover = RuleEvaluator.resolve(RuleEvaluator.eval(r.coverUrl, c).trim(), finalUrl),
                                         intro = RuleEvaluator.eval(r.intro, c).trim(),
                                         sourceId = s.id,
-                                        sourceUrl = RuleEvaluator.resolve(RuleEvaluator.eval(r.bookUrl, c).trim(), u),
+                                        sourceUrl = bookUrl,
                                         origin = "net",
                                         group = s.group
                                     )
                                 }
-                                if (books.isNotEmpty()) hits.addAndGet(books.size)
-                                send(SearchEvent.Result(s.id, s.name, books, System.currentTimeMillis() - t0))
+                                // 无 {{key}} 占位符 → legado 语义：在当前页按书名/作者本地筛选
+                                if (!req.hasKey) {
+                                    val q = normalize(keyword)
+                                    books = books.filter { b ->
+                                        normalize(b.name).contains(q) || normalize(b.author).contains(q)
+                                    }
+                                    detail = "本地筛选（搜索地址无关键词占位符）"
+                                }
+                                // 精确搜索：归一化等值
+                                if (config.exact) {
+                                    val q = normalize(keyword)
+                                    books = books.filter { b ->
+                                        normalize(b.name) == q ||
+                                            (b.author.isNotBlank() && normalize(b.author) == q)
+                                    }
+                                }
+                                // 按 归一化(书名+作者) 去重（hehecat / Legado 均按书目指纹）
+                                books = books.filter { b ->
+                                    seenKeys.add(normalize(b.name) + "|" + normalize(b.author))
+                                }
+                                count = books.size
+                                if (books.isEmpty()) {
+                                    if (state == "OK") {
+                                        state = "EMPTY"
+                                        detail = if (detail.isBlank()) "解析出书但被筛选/去重，0 条可用" else detail
+                                    }
+                                } else {
+                                    if (state == "OK") detail = "命中 $count 本"
+                                    resultCache[cacheKey] = System.currentTimeMillis() to books
+                                    hits.addAndGet(books.size)
+                                    send(SearchEvent.Result(s.id, s.name, books,
+                                        System.currentTimeMillis() - t0))
+                                }
+                                if (state == "CACHE" || state == "SKIPPED") {
+                                    // 已在上面处理
+                                }
                             }
                         } catch (e: Exception) {
-                            val why = when (e) {
-                                is kotlinx.coroutines.TimeoutCancellationException -> "超时 8s"
-                                else -> e.message?.take(48) ?: "请求失败"
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            state = if (e is kotlinx.coroutines.TimeoutCancellationException) "TIMEOUT" else "HTTP"
+                            detail = when (e) {
+                                is kotlinx.coroutines.TimeoutCancellationException ->
+                                    "单源超过 ${config.sourceTimeoutMs / 1000}s"
+                                else -> e.message?.take(70) ?: "请求失败"
                             }
-                            send(SearchEvent.Failed(s.id, s.name, why))
                         } finally {
+                            val cost = System.currentTimeMillis() - t0
+                            // 统计与 health 写回
+                            val st = stats.getOrPut(s.id) { SourceStat() }
+                            synchronized(st) {
+                                st.attempts++
+                                st.latencySum += cost
+                                if (state == "OK" || state == "CACHE") {
+                                    st.ok++; st.consecutiveFail = 0
+                                } else if (state != "SKIPPED") {
+                                    st.consecutiveFail++; st.lastFailAt = System.currentTimeMillis()
+                                }
+                            }
+                            addDiag(s.id, s.name, state, detail, count, cost)
                             done.incrementAndGet()
                             report()
                         }
@@ -145,7 +354,24 @@ class SourceEngine(
                 }
             }
         }
-        send(SearchEvent.Done("全部 $total 个源已处理"))
+        // 统计写回 health：成功率高的源下一轮排前，全失败的降权
+        runCatching {
+            val list = store.sources().toMutableList()
+            var changed = false
+            for (i in list.indices) {
+                val st = stats[list[i].id] ?: continue
+                val h = if (st.attempts == 0) list[i].health
+                else (st.ok * 100 / st.attempts).coerceIn(0, 100)
+                if (h != list[i].health) { list[i] = list[i].copy(health = h); changed = true }
+            }
+            if (changed) store.saveSources(list)
+        }
+        lastDiag = diag.toList()
+        val hasMore = remaining > 0
+        send(SearchEvent.Done(
+            if (hasMore) "本批完成，还有 $remaining 个源" else "全部完成",
+            hasMore, from + window.size, remaining
+        ))
     }
 
     suspend fun toc(book: Book, source: BookSource? = null): List<Chapter> = withContext(Dispatchers.IO) {
