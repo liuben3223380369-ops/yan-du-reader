@@ -74,7 +74,7 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item { ProfileHeaderCard(ctx, state, tick) { tick++ } }
-        item { ComplianceBanner() }
+        item { ComplianceBanner(compact = true) }
 
         item {
             CategoryCard("阅读外观", "改动即时生效，写入全局默认配置") {
@@ -164,7 +164,7 @@ fun ProfileScreen(
 
         item {
             CategoryCard("关于与诊断", "开发态信息统一收口，不再出现在主界面") {
-                ProfileRow("版本", "砚读 4.0.0 · API 36", RowTail.Summary)
+                ProfileRow("版本", "砚读 ${com.yuanbao.reader.BuildConfig.VERSION_NAME}", RowTail.Summary)
                 ProfileRow("⚠ 合规与免责（必读）", "仅限你有权使用的内容 · 红色声明",
                     RowTail.Chevron) {
                     page = null; toolSheet = "disclaimer"
@@ -364,8 +364,9 @@ private fun AboutSection() {
     SectionCard("版本与合规") {
         DisclaimerBlock()
         Spacer(Modifier.height(10.dp))
-        ProfileRow("版本", "砚读 4.0.0 / versionCode 13", RowTail.Summary)
-        ProfileRow("目标平台", "Android 16 · API 36 · edge-to-edge", RowTail.Summary)
+        val ctx = LocalContext.current
+        ProfileRow("版本", "砚读 ${com.yuanbao.reader.BuildConfig.VERSION_NAME} / versionCode ${com.yuanbao.reader.BuildConfig.VERSION_CODE}", RowTail.Summary)
+        ProfileRow("目标平台", "Android ${android.os.Build.VERSION.RELEASE} · targetSdk ${ctx.applicationInfo.targetSdkVersion} · edge-to-edge", RowTail.Summary)
         ProfileRow("签名", "CI 支持正式私钥（提供 secrets 时），否则演示签名", RowTail.Summary)
         Text("只借鉴主流阅读器的信息架构与交互范式，不移植 GPL/AGPL 代码、"
             + "不复制美术资产与 Logo、不预置书源与内容、不预置非自由字体。",

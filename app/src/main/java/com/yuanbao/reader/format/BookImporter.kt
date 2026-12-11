@@ -34,7 +34,8 @@ class BookImporter(private val ctx: Context, private val store: Store) {
         if (bytes.isEmpty()) throw IllegalStateException("下载内容为空")
         // 取 80 字节：PalmDB 的 type/creator 位于 offset 60/64
         val head = bytes.copyOfRange(0, minOf(80, bytes.size))
-        val format = FormatDetector.of(displayName, head)
+        val epubHint = if (isZip(head)) hasEpubMimetype(bytes) else false
+        val format = FormatDetector.of(displayName, head, epubHint)
         val id = UUID.randomUUID().toString()
         val ext = FormatDetector.extension(format)
         val file = File(booksDir, "$id.$ext")
@@ -48,6 +49,18 @@ class BookImporter(private val ctx: Context, private val store: Store) {
             else -> importText(file, bytes, id, displayName)
         }
     }
+
+    private fun isZip(h: ByteArray): Boolean = h.size >= 4 &&
+        h[0] == 0x50.toByte() && h[1] == 0x4B.toByte()
+
+    /** 读 zip 第一个条目：EPUB 规范要求首条目为无压缩的 mimetype。 */
+    private fun hasEpubMimetype(b: ByteArray): Boolean = try {
+        java.util.zip.ZipInputStream(b.inputStream()).use { z ->
+            val e = z.nextEntry
+            e != null && e.name == "mimetype" &&
+                String(z.readBytes(), Charsets.US_ASCII).trim() == "application/epub+zip"
+        }
+    } catch (ex: Exception) { false }
 
     private fun nameOf(displayName: String, fallback: String): String {
         val n = displayName.substringAfterLast('/').substringBeforeLast('.').trim()

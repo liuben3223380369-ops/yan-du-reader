@@ -59,10 +59,16 @@ object RuleHttpClient {
             val b = Request.Builder().url(url)
                 .header("User-Agent", "YanDu/4.0 (Android; generic rule client)")
                 .header("Accept", "application/json, text/html, application/xml, text/plain, */*")
-            headers.forEach { (k, v) -> if (k.isNotBlank()) b.header(k, v) }
+            // 用名字集合判重，避免在循环里反复 b.build()（既慢又可能把同名头叠两次）
+            val declared = mutableSetOf("user-agent", "accept")
+            headers.forEach { (k, v) ->
+                if (k.isNotBlank() && declared.add(k.lowercase())) b.header(k, v)
+            }
             vault?.forUrl(url)?.let { (cookie, extra) ->
-                if (cookie.isNotBlank()) b.header("Cookie", cookie)
-                extra.forEach { (k, v) -> if (k.isNotBlank() && b.build().header(k) == null) b.header(k, v) }
+                if (cookie.isNotBlank() && declared.add("cookie")) b.header("Cookie", cookie)
+                extra.forEach { (k, v) ->
+                    if (k.isNotBlank() && declared.add(k.lowercase())) b.header(k, v)
+                }
             }
             val req = when (m) {
                 "GET" -> b.get()

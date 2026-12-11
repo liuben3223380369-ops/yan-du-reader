@@ -109,6 +109,10 @@ jobs:
           python3 tools/test_compat.py
           echo "== v4.0.0 全量功能与红色免责回归 =="
           python3 tools/test_full.py
+          echo "== v4.1.0 真机 UX 回归（滚动/搜索/删失效/书源列表/警告精简）=="
+          python3 tools/test_ux.py
+          echo "== v4.2.0 动态化与健壮性回归（流式追加/worker池/运行时判定/自愈）=="
+          python3 tools/test_dynamic.py
           echo "== 签名校验 =="
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null || \
@@ -118,17 +122,18 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.0.0-${{ github.run_number }}
-          name: 砚读 v4.0.0 · 全量不折扣 + 红色合规免责 (build ${{ github.run_number }})
+          tag_name: v4.2.0-${{ github.run_number }}
+          name: 砚读 v4.2.0 · 动态化与健壮性重构 (build ${{ github.run_number }})
           body: |
-            用户要求「全量功能不打折、只做技术性实现、标红说明一切只能用作用户有权限的内容并给出免责声明」。这一版按此交付：**不再用合规削减任何技术能力，合规只以醒目红色声明与免责条款呈现**。
-            · 【红色合规与免责】首启强制确认门（未勾选只能退出，不能跳过）；我的主页、分类页、书源导入、书源体检、公版书库、OPDS 浏览、全部新增设置面板顶部常驻红色横幅「仅限你有权使用的内容」；关于页与独立免责页给出 7 条完整免责全文，可随时撤销确认。所有外部内容入口都有，不是藏在角落。
-            · 【全量技术能力补齐】使用者自有凭证容器（Android Keystore AES-256-GCM 加密、按 host 隔离、手动增删改、外部浏览器自行登录）；通用 HTTP 客户端（GET/POST/PUT/PATCH/DELETE/HEAD + 自定义头/请求体 + 用户凭证注入）；java.* 桥放开 ajax/ajaxAll/post/request/getCookie/setCookie/getHeader/startBrowser/getFile/saveFile；MOBI HUFF/CDIC（KF8/AZW3）解压；EPUB CSS 子集扩展到字距/段距/字族/字重 + 选择器范围；扫描 OCR 文本层（用户自带推理端点 + 权重路径，可选实测）；HttpTTS 分块流式接收；端到端同步加密（PBKDF2 + AES-256-GCM，同步目标只见密文）；本机/自托管模型端点（自动覆盖全部 AI 调用）；书源本机评分 + 使用者自建订阅；主题色板导入导出；车机模式检测；CI 支持使用者自己的正式私钥签名（提供 secrets 即生效，否则演示签名）；Android 仪器测试扩充。
-            · 【安全边界未放宽，但不再作为功能削减】ClassShutter 仍全禁、JS 碰不到 Java 类/进程/反射；凭证只由使用者手动录入；文件读写限应用私有目录且禁止路径穿越；不内置任何站点密钥、验证码识别、签名逆向、设备指纹伪造或自动登录；不实现密钥提取与 DRM 规避（这不属于通用技术组件，需权利人授权与官方渠道）。应用不校验使用方式，责任由使用者承担，已在免责条款逐条写明。
-            · CI 新增 tools/test_full.py：红色合规呈现、凭证容器、通用 HTTP、java 桥、HUFF/CDIC、CSS 扩展、OCR/E2EE/模型/评分/订阅/色板/车机、正式签名、仪器测试、版本口径全部 PASS；原有字符守恒 / 动态布局 / Shell / v3.0 / v3.1 / v3.2 回归继续 PASS。
+            用户指出「为什么不用动态显示，收到的东西先展示后面追加」，并要求完全检查项目弱点、改掉死编码硬展示。这一版是**结构级重构**，不是补丁。
+            · 【真流式追加】删掉 SearchGroup 预铺模型：之前一上来就为 324 个源生成 324 个空占位，之后每个事件把 324 个 group 全量 map + flatMap 重算（O(源数²)）。现在结果容器是 SnapshotStateList，第一个源返回才出现第一张卡片，后面陆续 append，进度走独立计数器，按 key 去重。列表直接 items(hits)，不再全量重算。
+            · 【并发可取消】之前为 324 个源各起一个协程 + 阻塞式许可获取（不可取消，collector 取消后仍可能挂住 IO 线程）。改成 Channel + 固定 12 个 worker 消费，单源 8s 超时，全部 worker 结束才发 Done；UI 层 45s 看门狗 + 随时「停止」保留。删掉从未渲染的 Started 死事件。
+            · 【运行时动态判定】开启 BuildConfig，关于页版本/versionCode 从构建产物读、系统与 targetSdk 运行时读，不再写死字符串；格式识别改为魔数优先、zip 内 mimetype 动态区分 EPUB/CBZ（之前改名成 .txt 的 PDF 会被当纯文本导入）；JS 引擎可用性运行时探测。
+            · 【健壮性自愈】Rhino 死循环超时累积 6 次即重建线程池（cancel(true) 对 JS 死循环不一定可中断）；CredentialVault 加进程内快照，324 个源不再各做一次 Keystore 解密读盘；RuleHttpClient 用名字集合判重，去掉循环里反复 build Request；书源列表批量操作统一走 state；删掉 ComplianceBanner 从未被传入的死参数。
+            · 【保留】v4.1 的导入页可滚动、书源列表/一键删失效、分级红色警示、v4.0 全量能力与免责全部不回退。首启确认门仍是完整大卡片，其余页面一行红字。
+            新增 tools/test_dynamic.py；原有 test_pagination / test_layout / test_shell / test_formats / test_sources / test_compat / test_full / test_ux 继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
+            应用不预置任何书源、订阅地址、书籍正文、账号凭证或模型权重。一切只能用于你有权使用的内容，完整免责在 APP 内红色呈现。
 
-            历史：v3.2.0 链接导入 + 完整书源格式兼容；v3.1.0 书源体检 + 公版书库；v3.0.0 未实现能力补齐 + R8；v2.0.0 Android 16 全屏 + 分级卡片架构。
-            应用不预置任何书源、订阅地址、书籍正文、账号凭证或模型权重。所有外部内容由使用者自行提供，并须确保拥有合法访问权。
           files: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk

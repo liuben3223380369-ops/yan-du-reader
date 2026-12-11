@@ -14,6 +14,7 @@ import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * 完整 JS 沙箱（Rhino，MPL-2.0）：规则里的 `@js:` / 裸 JS 可执行真正的 JavaScript。
@@ -32,8 +33,32 @@ import java.util.concurrent.TimeUnit
  */
 object JsSandbox {
 
-    private val pool = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "yandu-js").apply { isDaemon = true }
+    /**
+     * v4.1：之前是单线程池，137 条含 JS 的书源规则串行排队（每条 1.5s ≈ 200s+），
+     * 这是「搜索十分钟不出结果」的主因之一。改为固定 4 线程，并缩短单条超时。
+     * Rhino Context 为线程局部，多线程安全；每条规则仍独立作用域、不共享状态。
+     */
+    private val seq = AtomicInteger(0)
+    private val timeouts = AtomicInteger(0)
+
+    private fun newPool(): java.util.concurrent.ExecutorService =
+        Executors.newFixedThreadPool(4) { r ->
+            Thread(r, "yandu-js-${seq.incrementAndGet() % 4}").apply { isDaemon = true }
+        }
+
+    /**
+     * Rhino 解释执行里 `future.cancel(true)` 对 JS 死循环不总是可中断，
+     * 线程可能永久占住槽位。累计 6 次超时就换一套线程池，让后续规则自愈，
+     * 而不是让整个 4 线程被拖死 —— 这是动态恢复，不是静态兜底。
+     */
+    @Volatile private var pool: java.util.concurrent.ExecutorService = newPool()
+
+    @Synchronized private fun rebuildPoolOnStall() {
+        if (timeouts.get() < 6) return
+        val old = pool
+        pool = newPool()
+        timeouts.set(0)
+        old.shutdownNow()
     }
 
     const val MAX_EXPR = 16000
@@ -86,11 +111,12 @@ object JsSandbox {
         baseUrl: String = "",
         vars: Map<String, String> = emptyMap(),
         book: Map<String, String> = emptyMap(),
-        timeoutMs: Long = 1500
+        timeoutMs: Long = 900
     ): String {
         if (expr.isBlank()) return input
         if (expr.length > MAX_EXPR) return ""
-        val future = pool.submit(Callable {
+        val executor = pool
+        val future = executor.submit(Callable {
             var cx: RhinoContext? = null
             try {
                 cx = RhinoContext.enter()
@@ -157,6 +183,11 @@ object JsSandbox {
             future.get(timeoutMs, TimeUnit.MILLISECONDS) ?: ""
         } catch (e: Exception) {
             future.cancel(true)
+            // 超时（而非普通异常）才计入自愈计数
+            if (e is java.util.concurrent.TimeoutException) {
+                timeouts.incrementAndGet()
+                rebuildPoolOnStall()
+            }
             ""
         }
     }

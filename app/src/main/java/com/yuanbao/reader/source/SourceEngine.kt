@@ -22,9 +22,12 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 sealed class SearchEvent {
-    data class Started(val sourceId: String, val name: String) : SearchEvent()
+    /** 一个源出结果就发一次，界面 append 一张卡片；不预铺任何占位。 */
     data class Result(val sourceId: String, val name: String, val books: List<Book>, val costMs: Long) : SearchEvent()
     data class Failed(val sourceId: String, val name: String, val reason: String) : SearchEvent()
+    /** 每完成一个源就报一次，界面显示「已完成 X / Y · 命中 Z 本」。 */
+    data class Progress(val done: Int, val total: Int, val hits: Int) : SearchEvent()
+    data class Done(val reason: String = "完成") : SearchEvent()
 }
 
 /** 书源编排层：并发流式搜索 → 详情 → 目录 → 正文 → 换源保进度。 */
@@ -72,39 +75,77 @@ class SourceEngine(
     private fun ctxOf(html: String, url: String, source: BookSource) =
         EvalContext(html, url, mutableMapOf(), headers(source))
 
-    /** 结构化并发：每个书源独立 Job，先到先显示，可整体取消，单源失败不影响其它源。 */
+    /**
+     * 流式并发搜索（v4.2 重构）。
+     *
+     * · Channel + 固定 12 个 worker 消费书源，不再为 324 个源各起一个协程；
+     *   之前用阻塞式许可获取，不可取消，collector 取消后仍可能挂住 IO 线程。
+     * · 单源 8s 硬超时；按 health 降序优先搜健康源。
+     * · 每个源结束即发 Progress，出结果立刻发 Result，界面 append，先到先显示。
+     * · coroutineScope 等全部 worker 结束再发 Done；外层 45s 看门狗在 UI 层。
+     */
     fun search(keyword: String, sources: List<BookSource>): Flow<SearchEvent> = channelFlow {
-        val active = sources.filter { it.enabled && it.searchUrl.isNotBlank() }.sortedByDescending { it.health }
-        for (s in active) {
-            launch(Dispatchers.IO) {
-                send(SearchEvent.Started(s.id, s.name))
-                val t0 = System.currentTimeMillis()
-                try {
-                    val u = RuleEvaluator.resolve(url(s.searchUrl, keyword), s.baseUrl)
-                    val html = fetch(u, s)
-                    val r = s.search
-                    val blocks = RuleEvaluator.blocksFor(r.bookList, html, u)
-                    val books = blocks.mapNotNull { block ->
-                        val c = ctxOf(block, u, s)
-                        val name = RuleEvaluator.eval(r.name, c).trim()
-                        if (name.isBlank()) return@mapNotNull null
-                        Book(
-                            name = name,
-                            author = RuleEvaluator.eval(r.author, c).trim(),
-                            cover = RuleEvaluator.resolve(RuleEvaluator.eval(r.coverUrl, c).trim(), u),
-                            intro = RuleEvaluator.eval(r.intro, c).trim(),
-                            sourceId = s.id,
-                            sourceUrl = RuleEvaluator.resolve(RuleEvaluator.eval(r.bookUrl, c).trim(), u),
-                            origin = "net",
-                            group = s.group
-                        )
+        val active = sources.filter { it.enabled && it.searchUrl.isNotBlank() }
+            .sortedByDescending { it.health }
+        val total = active.size
+        if (total == 0) {
+            send(SearchEvent.Done("没有启用且带搜索地址的书源"))
+            return@channelFlow
+        }
+        val ch = kotlinx.coroutines.channels.Channel<BookSource>(
+            kotlinx.coroutines.channels.Channel.UNLIMITED
+        )
+        active.forEach { ch.trySend(it) }
+        ch.close()
+        val done = java.util.concurrent.atomic.AtomicInteger(0)
+        val hits = java.util.concurrent.atomic.AtomicInteger(0)
+        fun report() = trySend(SearchEvent.Progress(done.get(), total, hits.get()))
+
+        val workers = minOf(12, total)
+        kotlinx.coroutines.coroutineScope {
+            repeat(workers) {
+                launch(Dispatchers.IO) {
+                    for (s in ch) {
+                        val t0 = System.currentTimeMillis()
+                        try {
+                            kotlinx.coroutines.withTimeout(8_000L) {
+                                val u = RuleEvaluator.resolve(url(s.searchUrl, keyword), s.baseUrl)
+                                val html = fetch(u, s)
+                                val r = s.search
+                                val blocks = RuleEvaluator.blocksFor(r.bookList, html, u)
+                                val books = blocks.mapNotNull { block ->
+                                    val c = ctxOf(block, u, s)
+                                    val name = RuleEvaluator.eval(r.name, c).trim()
+                                    if (name.isBlank()) return@mapNotNull null
+                                    Book(
+                                        name = name,
+                                        author = RuleEvaluator.eval(r.author, c).trim(),
+                                        cover = RuleEvaluator.resolve(RuleEvaluator.eval(r.coverUrl, c).trim(), u),
+                                        intro = RuleEvaluator.eval(r.intro, c).trim(),
+                                        sourceId = s.id,
+                                        sourceUrl = RuleEvaluator.resolve(RuleEvaluator.eval(r.bookUrl, c).trim(), u),
+                                        origin = "net",
+                                        group = s.group
+                                    )
+                                }
+                                if (books.isNotEmpty()) hits.addAndGet(books.size)
+                                send(SearchEvent.Result(s.id, s.name, books, System.currentTimeMillis() - t0))
+                            }
+                        } catch (e: Exception) {
+                            val why = when (e) {
+                                is kotlinx.coroutines.TimeoutCancellationException -> "超时 8s"
+                                else -> e.message?.take(48) ?: "请求失败"
+                            }
+                            send(SearchEvent.Failed(s.id, s.name, why))
+                        } finally {
+                            done.incrementAndGet()
+                            report()
+                        }
                     }
-                    send(SearchEvent.Result(s.id, s.name, books, System.currentTimeMillis() - t0))
-                } catch (e: Exception) {
-                    send(SearchEvent.Failed(s.id, s.name, e.message ?: "请求失败"))
                 }
             }
         }
+        send(SearchEvent.Done("全部 $total 个源已处理"))
     }
 
     suspend fun toc(book: Book, source: BookSource? = null): List<Chapter> = withContext(Dispatchers.IO) {

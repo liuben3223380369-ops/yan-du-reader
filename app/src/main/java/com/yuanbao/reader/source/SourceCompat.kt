@@ -229,10 +229,10 @@ object SourceCompat {
             else -> "砚读原生格式"
         }
         val notes = mutableListOf<String>()
-        if (dynamicHeader > 0) notes += "$dynamicHeader 条使用 JS 动态 header，已降级为静态请求头"
-        if (needsLogin > 0) notes += "$needsLogin 条依赖登录态 / Cookie，砚读不注入账号凭证，这些源可能无法取到正文"
-        if (withJs > 0) notes += "$withJs 条含 JS 脚本，在隔离沙箱里执行；java.ajax 只做 GET、不读写 Cookie"
-        notes += "不实现 DRM 解密、验证码、反爬绕过与浏览器登录"
+        if (dynamicHeader > 0) notes += "$dynamicHeader 条使用 JS 动态 header，已降级为静态请求头（可在「自有凭证」里手动补请求头）"
+        if (needsLogin > 0) notes += "$needsLogin 条依赖登录态 / Cookie：请在「我的 → 自有凭证」手动录入你有权使用的凭证，未录入时这些源可能取不到正文"
+        if (withJs > 0) notes += "$withJs 条含 JS 脚本，在隔离沙箱里执行；java.ajax 支持全方法，凭证只按域名从你的凭证库读取"
+        notes += "不内置站点密钥、验证码识别与自动登录；不做密钥提取与权利保护规避"
 
         return out to ImportReport(
             total = arr.length(), mapped = mapped, withJs = withJs, withJava = withJava,

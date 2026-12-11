@@ -45,6 +45,13 @@ class CredentialVault(private val ctx: Context) {
     private val file = File(ctx.filesDir, "vault.bin")
     private val alias = "yandu_cred_v1"
 
+    /**
+     * v4.2：之前 forUrl() 每次调用都解密整个文件读盘，324 个源搜索就是 324 次
+     * Keystore 解密 + 磁盘 IO。改为进程内快照，写路径同步更新。
+     * 容器由 AppContainer 单例持有，不存在多实例不一致。
+     */
+    @Volatile private var cached: List<Entry>? = null
+
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         if (!ks.containsAlias(alias)) {
@@ -81,21 +88,27 @@ class CredentialVault(private val ctx: Context) {
         return String(c.doFinal(ct), Charsets.UTF_8)
     }
 
-    fun list(): List<Entry> = safe("VaultLoad", emptyList()) {
-        if (!file.exists()) {
-            emptyList()
-        } else {
-            val arr = JSONArray(decrypt(file.readBytes()))
-            (0 until arr.length()).mapNotNull { i ->
-                arr.optJSONObject(i)?.let { Entry.from(it) }
+    fun list(): List<Entry> {
+        cached?.let { return it }
+        val loaded = safe("VaultLoad", emptyList()) {
+            if (!file.exists()) {
+                emptyList()
+            } else {
+                val arr = JSONArray(decrypt(file.readBytes()))
+                (0 until arr.length()).mapNotNull { i ->
+                    arr.optJSONObject(i)?.let { Entry.from(it) }
+                }
             }
         }
+        cached = loaded
+        return loaded
     }
 
     private fun save(entries: List<Entry>) {
         val arr = JSONArray()
         entries.forEach { arr.put(it.toJson()) }
         file.writeBytes(encrypt(arr.toString()))
+        cached = entries
     }
 
     fun put(entry: Entry) {

@@ -3,6 +3,8 @@ package com.yuanbao.reader.ui
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.yuanbao.reader.core.safe
@@ -14,12 +16,15 @@ import org.json.JSONObject
 
 enum class Screen { Bookshelf, Discover, Stats, Settings }
 
-data class SearchGroup(
-    val sourceId: String,
-    val name: String,
-    val books: List<Book> = emptyList(),
-    val status: String = "搜索中…",
-    val costMs: Long = 0
+/**
+ * 单条搜索命中。v4.2 起不再预铺「每个源一个空占位」，
+ * 结果到达才 append 一条，列表天然是流式的。
+ */
+data class SearchHit(
+    val key: String,
+    val sourceName: String,
+    val book: Book,
+    val costMs: Long
 )
 
 /**
@@ -33,7 +38,17 @@ class ReaderState(val store: Store, val engine: SourceEngine) {
     var targets by mutableStateOf(store.syncTargets())
     var rules by mutableStateOf(store.rules())
     var config by mutableStateOf(store.readConfig())
-    var groups by mutableStateOf<List<SearchGroup>>(emptyList())
+    /** 追加式结果：SnapshotStateList，add 一条只重组一条，不再全量 map/flatMap。 */
+    val hits = mutableStateListOf<SearchHit>()
+    /** 已见 key，避免同一本书被重复追加。 */
+    val hitKeys = mutableStateListOf<String>()
+    /** 按源动态记录失败/耗时，源没返回就不占任何行。 */
+    val sourceStatus = mutableStateMapOf<String, String>()
+    /** 搜索实时进度：已完成源数 / 总源数 / 命中书本数。 */
+    var searchDone by mutableStateOf(0)
+    var searchTotal by mutableStateOf(0)
+    var searchHits by mutableStateOf(0)
+    var searchNote by mutableStateOf("")
     var message by mutableStateOf<String?>(null)
     /** 最近一次书源导入的完整诊断，界面直接展示，不静默假装成功。 */
     var importReport by mutableStateOf<com.yuanbao.reader.source.ImportReport?>(null)
@@ -89,6 +104,47 @@ class ReaderState(val store: Store, val engine: SourceEngine) {
         }
         store.saveSources(all); refresh()
         message = "已导入 $added 个书源（共 ${report.total} 条 · 有效规则 ${report.mapped} 条）"
+    }
+
+    // ---- 书源显示与管理（v4.1：分类页可直接查看、开关、删除、一键清理失效） ----
+
+    fun setSourceEnabled(id: String, on: Boolean) {
+        val all = store.sources().toMutableList()
+        var changed = false
+        for (i in all.indices) {
+            if (all[i].id == id) { all[i] = all[i].copy(enabled = on); changed = true; break }
+        }
+        if (changed) { store.saveSources(all); refresh() }
+    }
+
+    fun setAllSourcesEnabled(on: Boolean) {
+        store.saveSources(store.sources().map { it.copy(enabled = on) })
+        refresh(); message = if (on) "已启用全部书源" else "已禁用全部书源"
+    }
+
+    fun setSourcesEnabled(ids: Set<String>, on: Boolean) {
+        val updated = store.sources().map { if (it.id in ids) it.copy(enabled = on) else it }
+        store.saveSources(updated)
+        refresh(); message = if (on) "已启用 ${ids.size} 个书源" else "已禁用 ${ids.size} 个书源"
+    }
+
+    fun deleteSources(ids: Set<String>): Int {
+        val all = store.sources()
+        val removed = all.count { it.id in ids }
+        if (removed == 0) return 0
+        store.saveSources(all.filter { it.id !in ids })
+        refresh(); message = "已删除 $removed 个书源"
+        return removed
+    }
+
+    /** 一键删除失效源：健康度为 0（体检四级全败）的源。返回删除条数。 */
+    fun deadSourceIds(): Set<String> =
+        store.sources().filter { it.health <= 0 }.map { it.id }.toSet()
+
+    fun deleteDeadSources(): Int {
+        val ids = deadSourceIds()
+        if (ids.isEmpty()) { message = "没有失效书源（可先跑一次体检）"; return 0 }
+        return deleteSources(ids)
     }
 
     fun exportSources(): String = JSONArray().apply {

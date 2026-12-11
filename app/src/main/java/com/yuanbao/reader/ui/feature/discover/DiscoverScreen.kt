@@ -2,6 +2,7 @@
 
 package com.yuanbao.reader.ui
 
+import com.yuanbao.reader.ui.state.SearchHit
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,7 +53,9 @@ import com.yuanbao.reader.store.Store
 import com.yuanbao.reader.sync.SyncFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -63,9 +66,33 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
     var searching by remember { mutableStateOf(false) }
     var showProbe by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
+    var showSources by remember { mutableStateOf(false) }
+    var confirmClean by remember { mutableStateOf(false) }
+    var searchJob by remember { mutableStateOf<Job?>(null) }
+    val deadCount = state.deadSourceIds().size
 
     if (showImport) {
         SourceImportDialog(state, scope, onDismiss = { showImport = false })
+    }
+    if (confirmClean) {
+        AlertDialog(
+            onDismissRequest = { confirmClean = false },
+            title = { Text("一键删除失效书源") },
+            text = {
+                Text("将永久删除 $deadCount 个健康度为 0 的书源。" +
+                    "若还没跑过体检，请先用「体检」写回健康度。\n" +
+                    "书架里的书与阅读进度不受影响。")
+            },
+            confirmButton = {
+                TextButton(onClick = { state.deleteDeadSources(); confirmClean = false }) {
+                    Text("确认删除", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmClean = false }) { Text("取消") } }
+        )
+    }
+    DisposableEffect(Unit) {
+        onDispose { searchJob?.cancel() }
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -80,34 +107,72 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
             )
             Spacer(Modifier.width(8.dp))
             Button(
-                enabled = keyword.isNotBlank() && !searching,
+                enabled = keyword.isNotBlank() || searching,
                 onClick = {
+                    if (searching) {
+                        searchJob?.cancel()
+                        searching = false
+                        state.searchNote = "已停止"
+                        return@Button
+                    }
+                    val active = state.sources.filter { it.enabled && it.searchUrl.isNotBlank() }
                     searching = true
-                    state.groups = state.sources.filter { it.enabled }.map { SearchGroup(it.id, it.name) }
-                    scope.launch {
-                        state.engine.search(keyword, state.sources).collect { ev ->
-                            state.groups = when (ev) {
-                                is SearchEvent.Started -> state.groups
-                                is SearchEvent.Result -> state.groups.map {
-                                    if (it.sourceId == ev.sourceId) it.copy(books = ev.books, status = "${ev.books.size} 条 · ${ev.costMs}ms", costMs = ev.costMs) else it
-                                }
-                                is SearchEvent.Failed -> state.groups.map {
-                                    if (it.sourceId == ev.sourceId) it.copy(status = "失败：${ev.reason}") else it
+                    // 纯追加：不预铺任何占位，第一张卡片在第一个源返回时才出现
+                    state.hits.clear()
+                    state.hitKeys.clear()
+                    state.sourceStatus.clear()
+                    state.searchDone = 0
+                    state.searchTotal = active.size
+                    state.searchHits = 0
+                    state.searchNote = ""
+                    searchJob = scope.launch {
+                        // 45s 总看门狗：不管挂住多少个源，都不会让界面无限空转
+                        val finished = withTimeoutOrNull(45_000L) {
+                            state.engine.search(keyword, state.sources).collect { ev ->
+                                when (ev) {
+                                    is SearchEvent.Result -> {
+                                        ev.books.forEach { b ->
+                                            val k = ev.sourceId + "|" + b.sourceUrl + "|" + b.name
+                                            if (!state.hitKeys.contains(k)) {
+                                                state.hitKeys.add(k)
+                                                state.hits.add(SearchHit(k, ev.name, b, ev.costMs))
+                                            }
+                                        }
+                                        state.sourceStatus[ev.sourceId] = "${ev.books.size} 条 · ${ev.costMs}ms"
+                                    }
+                                    is SearchEvent.Failed ->
+                                        state.sourceStatus[ev.sourceId] = "失败：${ev.reason}"
+                                    is SearchEvent.Progress -> {
+                                        state.searchDone = ev.done
+                                        state.searchTotal = ev.total
+                                        state.searchHits = ev.hits
+                                    }
+                                    is SearchEvent.Done -> state.searchNote = ev.reason
                                 }
                             }
+                            true
                         }
+                        if (finished == null) state.searchNote = "已到 45 秒上限，自动停止"
                         searching = false
                     }
                 }
-            ) { Text(if (searching) "搜索中" else "搜索") }
+            ) { Text(if (searching) "停止" else "搜索") }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("书源 ${state.sources.size} 个", fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(10.dp))
-            TextButton(onClick = { showImport = true }) { Text("导入书源", fontSize = 12.sp) }
+            TextButton(onClick = { showSources = true }) {
+                Text("书源 ${state.sources.size} 个 ›", fontSize = 12.sp)
+            }
+            TextButton(onClick = { showImport = true }) { Text("导入", fontSize = 12.sp) }
             TextButton(onClick = { showProbe = true }) { Text("体检", fontSize = 12.sp) }
+            TextButton(onClick = { if (deadCount > 0) confirmClean = true
+                else state.message = "没有失效源，可先跑一次体检" }) {
+                Text("清理失效${
+                    if (deadCount > 0) "($deadCount)" else ""
+                }", fontSize = 12.sp,
+                    color = if (deadCount > 0) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             TextButton(onClick = { showLibrary = true }) { Text("公版书库", fontSize = 12.sp) }
         }
         if (showProbe) {
@@ -116,46 +181,73 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
         if (showLibrary) {
             PublicLibrarySheet(state, scope, onDismiss = { showLibrary = false })
         }
-        if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Spacer(Modifier.height(6.dp))
+        if (showSources) {
+            SourceListSheet(
+                state = state,
+                onProbe = { showSources = false; showProbe = true },
+                onDismiss = { showSources = false }
+            )
+        }
+        if (searching || state.searchNote.isNotBlank()) {
+            val p = if (state.searchTotal > 0)
+                state.searchDone.toFloat() / state.searchTotal else 0f
+            LinearProgressIndicator(
+                progress = p,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                if (searching)
+                    "已完成 ${state.searchDone}/${state.searchTotal} 个源 · 命中 ${state.searchHits} 本 · 结果先到先显示"
+                else state.searchNote + " · 已完成 ${state.searchDone}/${state.searchTotal} · 命中 ${state.searchHits} 本",
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+        }
 
-        val allBooks = state.groups.flatMap { g -> g.books.map { g.name to it } }
+        // v4.2：列表直接绑定追加式 hits，不再每次事件全量 map + flatMap（之前是 O(源数²)）
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (allBooks.isEmpty() && state.groups.isNotEmpty()) {
+            if (state.hits.isEmpty()) {
                 item {
-                    Text("逐源搜索中，结果会先到先显示…", fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            items(allBooks, key = { (s, b) -> s + b.sourceUrl + b.name }) { (sourceName, book) ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        state.addBook(book)
-                        scope.launch { state.engine.toc(book) }
-                    },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(book.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${book.author.ifBlank { "佚名" }} · 来自 $sourceName", fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (book.intro.isNotBlank()) {
-                            Text(book.intro, fontSize = 11.sp, maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.padding(vertical = 12.dp)) {
+                        Text(
+                            if (searching)
+                                "正在搜索 ${state.searchDone}/${state.searchTotal} 个源，出结果就先显示…"
+                            else if (state.sources.isEmpty())
+                                "还没有书源，点「导入」添加，或去「公版书库」开一个目录"
+                            else "本轮没有命中结果",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        if (state.sources.isNotEmpty()) {
+                            Text(
+                                "很多源需要登录态或已改版。点「书源 N 个 ›」进列表，" +
+                                    "禁用不用的源或删除失效源，再搜会快很多；" +
+                                    "需要账号的源可在「我的 → 自有凭证」里手动录入。",
+                                fontSize = 11.sp, lineHeight = 17.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
             }
-            if (state.groups.isEmpty()) {
-                item {
-                    Column(Modifier.padding(top = 32.dp).fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("配置一个书源，开始多源搜索", fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(8.dp))
-                        Text("支持 OPDS 公版书库、自建测试源与自有资源", fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+            items(state.hits, key = { it.key }) { hit ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        state.addBook(hit.book)
+                        scope.launch { state.engine.toc(hit.book) }
+                    },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(hit.book.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("${hit.book.author.ifBlank { "佚名" }} · 来自 ${hit.sourceName} · ${hit.costMs}ms",
+                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (hit.book.intro.isNotBlank()) {
+                            Text(hit.book.intro, fontSize = 11.sp, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

@@ -54,7 +54,7 @@ def main():
     check(src("ui/feature/discover/SourceTools.kt").count("ComplianceBanner") >= 4,
           "导入/体检/公版库/OPDS 四处红色横幅")
     p = src("ui/feature/profile/ProfileScreen.kt")
-    check("ComplianceBanner()" in p and "DisclaimerBlock()" in p,
+    check("ComplianceBanner(compact = true)" in p and "DisclaimerBlock()" in p,
           "我的主页横幅 + 关于页免责全文")
     check("合规与免责（必读）" in p, "关于卡片有红色免责入口")
     e = src("ui/feature/profile/ExtraSheets.kt")
@@ -134,7 +134,7 @@ def main():
     g = read("app/build.gradle.kts")
     check("System.getenv(\"YANDU_KEYSTORE\")" in g and "official.exists()" in g,
           "CI 可注入使用者正式私钥")
-    check('versionName = "4.0.0"' in g and "versionCode = 13" in g, "版本 4.0.0 / 13")
+    check('versionName = "4.2.0"' in g and "versionCode = 15" in g, "版本 4.2.0 / 15")
     w = read(".github/workflows/build-apk.yml")
     check("SIGNING_KEYSTORE_BASE64" in w and "YANDU_STORE_PASSWORD" in w,
           "CI secrets 接线")

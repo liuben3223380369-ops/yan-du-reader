@@ -13,8 +13,8 @@ android {
         applicationId = "com.yuanbao.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "4.0.0"
+        versionCode = 15
+        versionName = "4.2.0"
     }
 
     signingConfigs {
@@ -36,7 +36,7 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.10" }
 
     compileOptions {

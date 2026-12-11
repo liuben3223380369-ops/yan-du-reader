@@ -4,6 +4,7 @@ package com.yuanbao.reader.ui
 
 import android.app.Activity
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -70,32 +71,75 @@ object Compliance {
     }
 }
 
-/** 红色常驻横幅。compact=true 用于对话框顶部，避免挤占过多空间。 */
+/**
+ * 红色合规提示。
+ *
+ * v4.1：首启门用完整大卡片（compact=false，一生只见一次）；
+ * 其余所有页面用 **一行精简红字**（compact=true），点一下才展开全文。
+ * 用户反馈「警告信息内置过多影响体验」——警示仍在、仍标红、仍可随时查全文，
+ * 但不再每个页面糊一整块。
+ */
 @Composable
-fun ComplianceBanner(compact: Boolean = false, modifier: Modifier = Modifier) {
+fun ComplianceBanner(
+    compact: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    var showFull by remember { mutableStateOf(false) }
+    if (showFull) {
+        AlertDialog(
+            onDismissRequest = { showFull = false },
+            confirmButton = { TextButton(onClick = { showFull = false }) { Text("我知道了") } },
+            title = { Text("合规与免责声明", color = MaterialTheme.colorScheme.error) },
+            text = {
+                Box(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Text(Compliance.FULL.trim(), fontSize = 11.sp, lineHeight = 18.sp)
+                }
+            }
+        )
+    }
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth()
+            .then(if (compact) Modifier.clickable { showFull = true } else Modifier),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer
+            containerColor = if (compact) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+            else MaterialTheme.colorScheme.errorContainer
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = if (compact) 0.5f else 1f))
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 12.dp)) {
-            Text("⚠", color = MaterialTheme.colorScheme.error, fontSize = 16.sp)
-            Spacer(Modifier.width(8.dp))
-            Column {
+        if (compact) {
+            Row(
+                Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("⚠", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                Spacer(Modifier.width(7.dp))
                 Text(
                     "仅限你有权使用的内容",
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (compact) 12.sp else 13.sp
+                    fontSize = 11.sp,
+                    modifier = Modifier.weight(1f)
                 )
-                Text(
-                    Compliance.SHORT,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    fontSize = if (compact) 10.sp else 11.sp,
-                    lineHeight = if (compact) 15.sp else 17.sp
-                )
+                Text("查看声明 ›", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+            }
+        } else {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
+                Text("⚠", color = MaterialTheme.colorScheme.error, fontSize = 16.sp)
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text(
+                        "仅限你有权使用的内容",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        Compliance.SHORT,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        fontSize = 11.sp,
+                        lineHeight = 17.sp
+                    )
+                }
             }
         }
     }

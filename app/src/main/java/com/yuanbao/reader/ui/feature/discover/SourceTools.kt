@@ -7,6 +7,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -429,11 +431,15 @@ fun SourceImportDialog(
         onDismissRequest = { if (!busy) { state.importReport = null; onDismiss() } },
         title = { Text("导入书源", style = MaterialTheme.typography.titleLarge) },
         text = {
-            Column(Modifier.fillMaxWidth()) {
+            // v4.1：内容区可上下滚动，诊断报告再长也不会被按钮截断
+            Column(
+                Modifier.fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 ComplianceBanner(compact = true)
                 Spacer(Modifier.height(8.dp))
-                Text("粘贴 https 直链、legado:// 导入链接，或直接粘贴书源 JSON。\n"
-                    + "也可以从本地文件读取。应用不预置任何书源与内容。",
+                Text("粘贴 https 直链 / legado:// 链接 / JSON，或从文件读取。不预置任何书源。",
                     fontSize = 11.sp, lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
