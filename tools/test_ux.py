@@ -119,13 +119,13 @@ def main():
 
     print("F. 版本与口径")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.6.0"' in g and "versionCode = 19" in g, "版本 4.6.0 / 19")
-    check("## v4.6.0" in red, "README 有 v4.6.0 章节")
+    check('versionName = "4.7.0"' in g and "versionCode = 20" in g, "版本 4.7.0 / 20")
+    check("## v4.7.0" in red, "README 有 v4.7.0 章节")
     w = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_ux.py" in w, "CI 跑真机 UX 回归")
     check("python3 tools/test_dynamic.py" in w, "CI 跑动态化回归")
     for f in ["tools/test_sources.py", "tools/test_compat.py", "tools/test_full.py"]:
-        check("4.6.0" in read(f), f"{f} 版本断言已同步")
+        check("4.7.0" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

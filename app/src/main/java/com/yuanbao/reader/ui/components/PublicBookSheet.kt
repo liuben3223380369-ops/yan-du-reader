@@ -18,20 +18,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yuanbao.reader.catalog.PublicDomainBook
+import com.yuanbao.reader.catalog.PublicTextFetcher
 import com.yuanbao.reader.format.BookImporter
 import com.yuanbao.reader.ui.ComplianceBanner
 import com.yuanbao.reader.ui.ReaderState
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.util.concurrent.TimeUnit
-
-private val dlClient = OkHttpClient.Builder()
-    .connectTimeout(12, TimeUnit.SECONDS)
-    .readTimeout(25, TimeUnit.SECONDS).build()
 
 /** 公版书目详情：元数据 + 公版依据 + 官方入口 + 用户主动下载入库。 */
 @Composable
@@ -39,6 +31,7 @@ fun PublicBookSheet(
     book: PublicDomainBook,
     state: ReaderState,
     scope: CoroutineScope,
+    onOpenBook: (com.yuanbao.reader.model.Book) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val ctx = LocalContext.current
@@ -73,11 +66,39 @@ fun PublicBookSheet(
                 fontSize = 11.sp, lineHeight = 16.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(14.dp))
+            Button(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+                onClick = {
+                    busy = true
+                    note = "正在从公开目录取回公版正文…"
+                    scope.launch {
+                        val fetched = PublicTextFetcher.fetch(book)
+                        if (fetched == null) {
+                            note = "未取到可直接阅读的公版正文（站点可能分卷或网络不可达）。" +
+                                "请用下方「官方页面」，或把本地 TXT / EPUB 导入书架。"
+                        } else {
+                            try {
+                                val res = BookImporter(ctx, state.store)
+                                    .importBytes(fetched.bytes, book.title + fetched.ext)
+                                state.refresh()
+                                note = "已取回（${fetched.via}）· 正文落本机，离线可读"
+                                onOpenBook(res.book)
+                                onDismiss()
+                            } catch (e: Throwable) {
+                                note = "导入失败：${e.message ?: "格式不支持"}，可改用官方页面"
+                            }
+                        }
+                        busy = false
+                    }
+                }
+            ) { Text(if (busy) "取回正文中…" else "在 APP 内阅读（取回公版正文）", fontSize = 13.sp) }
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                OutlinedButton(
                     modifier = Modifier.weight(1f),
                     onClick = { openExternal(ctx, book.searchUrl) }
-                ) { Text("打开官方页面", fontSize = 12.sp) }
+                ) { Text("官方页面", fontSize = 11.sp) }
                 OutlinedButton(
                     modifier = Modifier.weight(1f),
                     onClick = {
@@ -85,43 +106,14 @@ fun PublicBookSheet(
                         cm.setPrimaryClip(ClipData.newPlainText("检索词", book.query))
                         note = "检索词已复制"
                     }
-                ) { Text("复制检索词", fontSize = 12.sp) }
+                ) { Text("复制检索词", fontSize = 11.sp) }
             }
-            if (book.isDownloadable) {
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy,
-                    onClick = {
-                        busy = true
-                        scope.launch {
-                            val bytes = withContext(Dispatchers.IO) {
-                                try {
-                                    dlClient.newCall(Request.Builder().url(book.downloadUrl).build())
-                                        .execute().use { r ->
-                                            if (!r.isSuccessful) null
-                                            else r.body?.bytes()?.takeIf { it.size <= 25 * 1024 * 1024 }
-                                        }
-                                } catch (e: Throwable) { null }
-                            }
-                            note = if (bytes == null) "下载失败，请检查网络或打开官方页面" else {
-                                try {
-                                    val ext = when {
-                                        book.downloadUrl.contains(".epub") -> ".epub"
-                                        book.downloadUrl.contains(".mobi") -> ".mobi"
-                                        else -> ".txt"
-                                    }
-                                    val res = BookImporter(ctx, state.store)
-                                        .importBytes(bytes, book.title + ext)
-                                    state.books = state.store.books()
-                                    "${res.message} · 已加入书架"
-                                } catch (e: Throwable) { "导入失败：${e.message ?: "格式不支持"}" }
-                            }
-                            busy = false
-                        }
-                    }
-                ) { Text(if (busy) "下载并导入中…" else "下载并加入书架（公版）", fontSize = 12.sp) }
-            }
+            Spacer(Modifier.height(6.dp))
+            Text("正文不进安装包，只在你点击后从公开站点取回并落本机；之后离线可读，" +
+                "可加书签 / 笔记 / 听书 / 换源 / 同步进度。古籍分卷站点可能只返回目录或首卷，" +
+                "内容不完整时请用官方页面或导入本地文件。",
+                fontSize = 10.sp, lineHeight = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (note.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(note, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)

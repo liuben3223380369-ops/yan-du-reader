@@ -121,6 +121,8 @@ jobs:
           python3 tools/test_deep.py
           echo "== v4.6.0 首页/分类/书源搜索/2026 UI 语言回归 =="
           python3 tools/test_home.py
+          echo "== v4.7.0 点击即 APP 内阅读闭环回归 =="
+          python3 tools/test_inapp.py
           echo "== 签名校验 =="
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null || \
@@ -130,20 +132,16 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.6.0-${{ github.run_number }}
-          name: 砚读 v4.6.0 · 首页分类与 2026 UI 语言 (build ${{ github.run_number }})
+          tag_name: v4.7.0-${{ github.run_number }}
+          name: 砚读 v4.7.0 · 公版书直接在 APP 内阅读 (build ${{ github.run_number }})
           body: |
-            联网核对 2026 当下 UI 语言与国内外公版图书目录后，新增首页与分类页、把原「分类」tab 改为书源搜索页，并仔细核验补齐了发现的真缺口（书源 ruleExplore 之前整块丢弃）。
-            · 【内置公版书目索引】编译期常量 `PublicDomainBooks`：中文古籍/近代 24 条 + 世界经典 24 条 + 国内外 13 家公开机构官方入口。只含书目元数据（书名/作者/语种/时代/体裁/来源/公版依据/官方检索链接），不含正文、书源抓取规则、订阅地址或账号；不建 assets 目录、不自动联网。标注现代整理本/译本/影印本权利风险与法域差异。
-            · 【在线扩充】`GutendexClient` 调官方 `gutendex.com/books?copyright=false`，覆盖 Gutenberg 全站 7 万余部公版，从官方 formats 取 EPUB/纯文本直链，用户点击才联网、25MB 上限、不缓存正文；下载走 BookImporter 落私有目录。
-            · 【首页】Bento 错落网格 + 继续阅读 hero（第一屏只回答「我上次读到哪了」）+ 今日公版精选（按日期确定性轮换，不冒称「为你推荐」）+ 分类快捷 + 统计三卡 + 机构入口；管理区与发现区明确分区，空态写成产品说明书；红色声明收为页脚一行 + 可展开全文，不再铺满。
-            · 【分类页】公版目录 / 机构书库 / 书源发现三态；语种 × 体裁 × 时代三维筛选 + 搜索；离线索引与在线扩充分开计数。
-            · 【书源搜索页】原「分类」tab 改名「搜索」，8 个工具不再硬挤两行，收进「书源工具」分级卡片 sheet，页面主体只剩搜索框 + 进度 + 流式结果。
-            · 【导航】5 tab（书架/首页/分类/搜索/我的）统一印章式汉字字标 + 药丸 spring 缩放，仍 64dp；统计收进「我的」二级仍可直达；侧栏同步。
-            · 【仔细核验发现的真缺口】`ruleExplore / exploreRule` 之前导入时被整块丢弃，BookSource 无 explore 字段、SourceEngine 无发现页解析。本版补齐模型持久化、导入映射与 `explore()`，分类页「书源发现」只列使用者自己导入的源。
-            · 【2026 UI 语言】按官方 M3 Expressive token 自建等价层（工程锁 BOM 2024.02.00，M3E API 到 material3 1.5.0 才稳定）：spring 0.8/380、0.6/800、effects damping 1.0 不弹；形状 20/32/48dp 与内圆角规则；页面 fade-through + 0.96→1 scale；列表前 6 行 30ms 阶梯；按压 0.98；减少动效全量退化。视觉取 Bento 网格、克制轻质感、低饱和自然色、微交互只做引导。
-            保留 v4.5 真 DOM 选择器 / 按域会话 Cookie / 导入兼容预检 / 卡片骨架，v4.4 隐藏浏览器与诊断消歧，v4.3 搜索链路，v4.0 全量能力与 7 条免责。仍不预置任何第三方书源规则、书籍正文、账号凭证或模型权重，一切只能用于你有权访问的内容。
-            新增 tools/test_home.py；原有 12 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
+            正面回应「不能直接 APP 阅读，做 APK 的意义在哪、为什么不去浏览器」：v4.6 的 48 条内置公版索引只有元数据 + 官方检索页 URL，卡片主按钮就是「打开官方页面」，等于带封面的书签——这个质疑成立，那一版做成了半个功能。本版把断点接上。
+            · 【点击即 APP 内阅读】新增 `PublicTextFetcher`：用户点击后从公开站点取回公版正文 —— 索引自带直链直接下载；世界经典走 Gutendex 按书名精确检索、只取 `copyright=false` 的官方 EPUB/纯文本 formats；中文古籍走维基文库 `explaintext=1` API 取纯文本；都取不到则明确提示并保留官方页面 / 本地导入出口。25MB 上限、超时可控、纯文本太短（<80 字）判定为目录壳不入库。
+            · 【直接进阅读器】详情 sheet 主按钮改为「在 APP 内阅读（取回公版正文）」：取回 → `BookImporter.importBytes` 落本机 filesDir → `state.refresh()` → `onOpenBook` 直接打开阅读器；「官方页面」降级为次要 OutlinedButton。首页与分类页把 `onOpenBook` 一路传到详情。
+            · 【APK 相对浏览器的真实增量】取回后正文离线可读，统一进书架，享受精排 / 全文不丢字 / 章节目录 / 进度与书签 / 笔记 / TTS 听书 / 换源保进度 / 端到端同步 / 无站点广告与追踪 / 本地 TXT·EPUB·PDF·CBZ 导入。浏览器只给一次性的网页，APP 给的是可长期管理的书架。
+            · 【边界不粉饰】正文**不进安装包、不预置、不缓存到仓库**，只在你点击后取回并落本机；仍无 assets 目录。古籍分卷站点可能只返回目录或首卷，内容不完整时 UI 明确提示改用官方页面或导入本地文件。公版状态按来源机构口径标注，现代整理本 / 译本 / 影印本另有权属，各法域不同，需自行确认。
+            保留 v4.6 首页 / 分类页 / 书源搜索页 / 2026 M3 Expressive UI，v4.5 真 DOM 选择器 / 按域会话 Cookie / 导入兼容预检，v4.4 隐藏浏览器与诊断消歧，v4.3 搜索链路，v4.0 全量能力与 7 条免责。仍不预置任何第三方书源规则、书籍正文、账号凭证或模型权重。
+            新增 tools/test_inapp.py；原有 13 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
 
           files: |
             app/build/outputs/apk/debug/*.apk

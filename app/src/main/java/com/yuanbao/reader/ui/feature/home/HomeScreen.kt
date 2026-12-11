@@ -119,7 +119,7 @@ fun HomeScreen(
         item {
             ExpressiveEnter(3, reduceMotion) {
                 Column {
-                    SectionHead("公版书架", "来自官方公开目录，点击看来源与权利说明") {
+                    SectionHead("公版书架", "来自官方公开目录，点击直接在 APP 内阅读") {
                         onNavigate(Screen.Category)
                     }
                     Spacer(Modifier.height(8.dp))
@@ -208,7 +208,8 @@ fun HomeScreen(
     }
 
     detail?.let { b ->
-        PublicBookSheet(b, state, scope, onDismiss = { detail = null })
+        PublicBookSheet(b, state, scope, onOpenBook = onOpenBook,
+            onDismiss = { detail = null })
     }
     if (showDisclaimer) {
         AlertDialog(

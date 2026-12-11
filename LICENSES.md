@@ -24,6 +24,6 @@
 ## 空壳合规
 
 - 工程 `app/src/main/` 下无 `assets/` 目录，不携带任何小说正文、书源 JSON、账号或预置 Cookie；站点响应写回的会话 Cookie 按域保存在本机 `filesDir`，可一键清除。
-- **内置公版书目索引（v4.6）**：以 Kotlin 编译期常量形式提供，只含书名 / 作者 / 语种 / 时代 / 体裁 / 来源机构 / 公版依据 / 官方检索链接等**元数据**，不含任何书籍正文、第三方抓取规则或订阅地址。来源机构：Project Gutenberg（Gutendex `copyright=false` 元数据 API）、Standard Ebooks、Open Library、Internet Archive、Feedbooks 公版区、中文维基文库、中国哲学书电子化计划 ctext、书格、法国国家图书馆 Gallica、国际敦煌项目 IDP 等。公版状态按来源机构口径标注，各法域规则不同；现代整理本、译本、点校本、影印本可能另有权利，使用者需自行确认所在地法律与该具体版本权利状态。
+- **内置公版书目索引（v4.6）与正文取回（v4.7）**：索引以 Kotlin 编译期常量形式提供，只含书名 / 作者 / 语种 / 时代 / 体裁 / 来源机构 / 公版依据 / 官方检索链接等**元数据**，不含任何书籍正文、第三方抓取规则或订阅地址。来源机构：Project Gutenberg（Gutendex `copyright=false` 元数据 API）、Standard Ebooks、Open Library、Internet Archive、Feedbooks 公版区、中文维基文库、中国哲学书电子化计划 ctext、书格、法国国家图书馆 Gallica、国际敦煌项目 IDP 等。公版状态按来源机构口径标注，各法域规则不同；现代整理本、译本、点校本、影印本可能另有权利，使用者需自行确认所在地法律与该具体版本权利状态。v4.7 起，**书籍正文不进安装包、不预置、不缓存到仓库**，只在用户主动点击后从上述公开站点取回并落本机 `filesDir`，之后离线可读；取回失败有明确降级路径。
 - 书源、AI 端点、HttpTTS 端点、同步凭据全部由用户自行填写，仅保存在本机 `filesDir`。
 - 请只用于公版书、开放获取资源与你有权使用的自有文件。

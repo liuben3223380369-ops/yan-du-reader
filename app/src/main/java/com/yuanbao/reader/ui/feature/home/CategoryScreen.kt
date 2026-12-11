@@ -193,7 +193,8 @@ fun CategoryScreen(
         }
     }
 
-    detail?.let { b -> PublicBookSheet(b, state, scope, onDismiss = { detail = null }) }
+    detail?.let { b -> PublicBookSheet(b, state, scope, onOpenBook = onOpenBook,
+            onDismiss = { detail = null }) }
 }
 
 @Composable
