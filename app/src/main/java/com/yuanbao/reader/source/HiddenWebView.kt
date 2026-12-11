@@ -105,7 +105,9 @@ object HiddenWebView {
             JSONObject("{\"v\":$raw}").optString("v") ?: ""
         } catch (e: Exception) {
             val t = raw.trim()
-            if (t.startsWith("\"") && t.endsWith("\""")) t.substring(1, t.length - 1) else ""
+            val quote = '"'
+            if (t.length >= 2 && t.first() == quote && t.last() == quote)
+                t.substring(1, t.length - 1) else ""
         }
     }
 
