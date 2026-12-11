@@ -57,7 +57,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
-private fun StatsScreen(state: ReaderState) {
+fun StatsScreen(state: ReaderState) {
     val s = state.store.stats()
     val total = s.dayMinutes.values.sum()
     val streak = s.dayMinutes.keys.sortedDescending().takeWhile { true }.size

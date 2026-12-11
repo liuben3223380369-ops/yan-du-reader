@@ -76,7 +76,7 @@ class Store(private val ctx: Context) {
         val text = o.toString()
         val f = File(dir, name)
         val tmp = File(dir, "$name.tmp")
-        safe("AtomicWrite") {
+        safe("AtomicWrite", Unit) {
             tmp.writeText(text)
             if (!tmp.renameTo(f)) {
                 f.writeText(text)
@@ -154,11 +154,11 @@ class Store(private val ctx: Context) {
     fun deviceId(): String {
         val f = File(base, "device.json")
         if (f.exists()) {
-            val id = safe("DeviceId") { JSONObject(f.readText()).optString("id") } ?: ""
+            val id = safe("DeviceId", "") { JSONObject(f.readText()).optString("id") }
             if (id.isNotBlank()) return id
         }
         val newId = UUID.randomUUID().toString().take(8)
-        safe("DeviceIdWrite") { f.writeText(JSONObject().put("id", newId).toString()) }
+        safe("DeviceIdWrite", Unit) { f.writeText(JSONObject().put("id", newId).toString()) }
         return newId
     }
 

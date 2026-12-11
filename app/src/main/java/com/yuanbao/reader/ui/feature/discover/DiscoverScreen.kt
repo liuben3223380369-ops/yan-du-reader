@@ -57,7 +57,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
-private fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope) {
+fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope) {
     var keyword by remember { mutableStateOf("") }
     var showImport by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }

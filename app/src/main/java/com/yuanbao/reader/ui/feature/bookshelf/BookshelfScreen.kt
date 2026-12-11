@@ -57,7 +57,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
-private fun BookshelfScreen(state: ReaderState, spec: LayoutSpec, onOpen: (Book) -> Unit) {
+fun BookshelfScreen(state: ReaderState, spec: LayoutSpec, onOpen: (Book) -> Unit) {
     val ctx = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { state.importLocal(ctx, it) }
