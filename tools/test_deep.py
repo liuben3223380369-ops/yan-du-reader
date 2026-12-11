@@ -89,7 +89,9 @@ def main():
         check(k in cv, f"CoverImage: {k}")
     check("fun SearchSkeletonCard()" in sk and "rememberInfiniteTransition" in sk,
           "骨架屏独立组件")
-    for k in ["CoverImage(hit.book.cover", "SearchSkeletonCard()",
+    for k in ["import com.yuanbao.reader.ui.components.CoverImage",
+              "import com.yuanbao.reader.ui.components.SearchSkeletonCard",
+              "CoverImage(hit.book.cover", "SearchSkeletonCard()",
               "items(3, key =", "hit.sourceName.take(6)", "hit.costMs}ms"]:
         check(k in dv, f"DiscoverScreen: {k}")
 

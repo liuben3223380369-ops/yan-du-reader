@@ -52,6 +52,8 @@ import com.yuanbao.reader.source.DiagRow
 import com.yuanbao.reader.source.SourceEngine
 import com.yuanbao.reader.store.Store
 import com.yuanbao.reader.sync.SyncFactory
+import com.yuanbao.reader.ui.components.CoverImage
+import com.yuanbao.reader.ui.components.SearchSkeletonCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
