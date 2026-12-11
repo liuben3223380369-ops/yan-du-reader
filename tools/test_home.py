@@ -1,4 +1,4 @@
-"""v4.8.0 首页 / 分类页 / 书源搜索页 / 2026 UI 语言专项回归。
+"""v4.8.1 首页 / 分类页 / 书源搜索页 / 2026 UI 语言专项回归。
 
 联网核到的口径：
   · M3 Expressive（2026-05 Google I/O 起 Android 主线）：弹簧物理动效取代固定
@@ -162,19 +162,19 @@ def main():
 
     print("I. 版本、CI、文档与合规")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
+    check('versionName = "4.8.1"' in g and "versionCode = 22" in g, "版本 4.8.1 / 22")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_home.py" in wf, "CI 跑首页专项回归")
-    check("tag_name: v4.8.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v4.8.1-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
-    check("## v4.8.0" in r and "Bento" in r and "Gutendex" in r,
+    check("## v4.8.1" in r and "Bento" in r and "Gutendex" in r,
           "README 记录 UI 调研与公版目录结论")
     lic = read("LICENSES.md")
     check("公版书目索引" in lic and "Gutendex" in lic, "许可证白名单说明内置元数据边界")
     for f in ["tools/test_sources.py", "tools/test_compat.py", "tools/test_full.py",
               "tools/test_ux.py", "tools/test_dynamic.py", "tools/test_search.py",
               "tools/test_browser.py", "tools/test_deep.py"]:
-        check("4.8.0" in read(f), f"{f} 版本断言已同步")
+        check("4.8.1" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

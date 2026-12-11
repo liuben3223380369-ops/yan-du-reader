@@ -1,4 +1,4 @@
-"""v4.8.0 全球图书馆目录专项回归。
+"""v4.8.1 全球图书馆目录专项回归。
 
 用户问「为什么不链接全世界各大图书馆免费阅读公开书籍」。
 核对结论：上轮只列 13 张「打开网页」的机构卡片，没接上工程里已有的
@@ -121,12 +121,12 @@ def main():
 
     print("I. 版本、CI、文档与许可证")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
+    check('versionName = "4.8.1"' in g and "versionCode = 22" in g, "版本 4.8.1 / 22")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_libraries.py" in wf, "CI 跑全球书库专项回归")
-    check("tag_name: v4.8.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v4.8.1-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
-    check("## v4.8.0" in r and "为什么不链接全世界" in r,
+    check("## v4.8.1" in r and "为什么不链接全世界" in r,
           "README 直接回答用户问题并记录调研结论")
     for k in ["HathiTrust", "DOAB", "Trove", "Gallica", "青空文庫", "2027"]:
         check(k in r, f"README 记录 {k} 的真实边界")
@@ -134,7 +134,7 @@ def main():
     check("全球公开目录" in lic and "不缓存" in lic,
           "许可证白名单说明只链接目录地址、不缓存正文")
     for f in ["tools/test_sources.py", "tools/test_home.py", "tools/test_deep.py"]:
-        check("4.8.0" in read(f), f"{f} 版本断言已同步")
+        check("4.8.1" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

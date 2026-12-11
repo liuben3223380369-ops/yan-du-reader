@@ -85,7 +85,12 @@ fun HomeScreen(
         // —— Hero：管理区，继续阅读 ——
         item {
             ExpressiveEnter(0, reduceMotion) {
-                HeroContinue(recent, onOpenBook, onNavigate)
+                HeroContinue(
+                    recent = recent,
+                    progress = recent?.let { state.store.progress(it.id) },
+                    onOpenBook = onOpenBook,
+                    onNavigate = onNavigate
+                )
             }
         }
 
@@ -239,7 +244,7 @@ fun HomeScreen(
                 ComplianceBanner(compact = true)
                 Spacer(Modifier.height(8.dp))
                 Text("内置索引只含公共领域 / 机构声明开放获取的**书目元数据**：书名、作者、来源、公版依据与官方检索链接。" +
-                    "不含任何小说正文、第三方书源抓取规则、订阅地址或账号。\n\n" +
+                    "不含任何小说正文、第三方书源抓取规则内容或账号；内置公开目录与订阅快捷只是地址，点击才联网。\n\n" +
                     "「公版」按来源机构口径标注，各法域规则不同；现代整理本、译本、点校本、影印本可能另有权利。" +
                     "下载与阅读前请自行确认你所在地法律及该具体版本的权利状态。\n\n" +
                     "在线扩充只在你主动点击后联网，只取官方标注 copyright=false 的条目。",
@@ -301,6 +306,7 @@ private fun BentoCard(
 @Composable
 private fun HeroContinue(
     recent: com.yuanbao.reader.model.Book?,
+    progress: com.yuanbao.reader.model.Progress?,
     onOpenBook: (com.yuanbao.reader.model.Book) -> Unit,
     onNavigate: (Screen) -> Unit
 ) {
@@ -332,6 +338,21 @@ private fun HeroContinue(
                     Text(recent?.author?.ifBlank { "佚名" }
                         ?: "首页只放元数据，导入后正文离线可读",
                         fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (recent != null && progress != null) {
+                        Spacer(Modifier.height(4.dp))
+                        val ch = progress.chapterIndex + 1
+                        val total = recent.chapterCount.coerceAtLeast(1)
+                        Text("已读到第 $ch / $total 章 · 章内偏移 ${progress.offset} 字",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(5.dp))
+                        LinearProgressIndicator(
+                            progress = { (ch.toFloat() / total.toFloat()).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(4.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(color = MaterialTheme.colorScheme.primary,

@@ -272,7 +272,7 @@ fun MarketSheet(state: ReaderState, onDismiss: () -> Unit) {
     var url by remember { mutableStateOf("") }
 
     SheetFrame("书源评分与订阅", onDismiss) {
-        NoteCard("评分只用于本机排序；订阅地址全部由你手动添加，应用不预置、不推荐、" +
+        NoteCard("评分只用于本机排序；此处评分订阅全部由你手动添加，应用不预置、不推荐、" +
             "不内置任何社区榜单。点击星级循环 0–5 分。")
         LabelField("新增订阅地址（https / legado://）", url, { url = it })
         Button(onClick = {

@@ -1,4 +1,4 @@
-"""v4.8.0 「点击即 APP 内阅读」闭环专项回归。
+"""v4.8.1 「点击即 APP 内阅读」闭环专项回归。
 
 用户质疑：内置公版目录只有元数据 + 官方链接，点开跳浏览器，那 APK 相对浏览器的
 增量在哪？成立。v4.6 的 48 条 curated 索引只有 searchUrl、没有正文直链，
@@ -82,18 +82,18 @@ def main():
 
     print("E. 版本、CI、文档、合规")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
+    check('versionName = "4.8.1"' in g and "versionCode = 22" in g, "版本 4.8.1 / 22")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_inapp.py" in wf, "CI 跑闭环专项回归")
-    check("tag_name: v4.8.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v4.8.1-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
-    check("## v4.8.0" in r and "意义" in r, "README 正面回答产品质问")
+    check("## v4.8.1" in r and "意义" in r, "README 正面回答产品质问")
     lic = read("LICENSES.md")
     check("不进安装包" in lic and "主动点击后" in lic, "许可证白名单说明正文边界")
     for t in ["test_sources.py", "test_compat.py", "test_full.py", "test_ux.py",
               "test_dynamic.py", "test_search.py", "test_browser.py",
               "test_deep.py", "test_home.py"]:
-        check("4.8.0" in read("tools/" + t), f"tools/{t} 版本断言已同步")
+        check("4.8.1" in read("tools/" + t), f"tools/{t} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

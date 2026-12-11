@@ -125,6 +125,8 @@ jobs:
           python3 tools/test_libraries.py
           echo "== v4.8.0 全球目录 APP 内阅读全链路回归 =="
           python3 tools/test_fullstack.py
+          echo "== v4.8.1 合规声明事实口径一致性回归 =="
+          python3 tools/test_compliance.py
           echo "== v4.7.0 点击即 APP 内阅读闭环回归 =="
           python3 tools/test_inapp.py
           echo "== 签名校验 =="
@@ -136,17 +138,15 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.8.0-${{ github.run_number }}
+          tag_name: v4.8.1-${{ github.run_number }}
           name: 砚读 v4.7.0 · 公版书直接在 APP 内阅读 (build ${{ github.run_number }})
           body: |
-            按「把所有功能做到最佳最完美技术状态」的要求，把上一轮所有降级一次性补齐：不再有任何目录退回系统浏览器，不再有空回调，不再拿边界当理由截断链路。
-            · 【全部 40 家目录 APP 内可读】`kind=web` 的机构不再跳系统浏览器，统一走新增的 `InAppLibraryBrowserSheet`：内嵌 WebView 在 APP 内渲染，与隐藏渲染通道共享同一 CookieManager 会话；地址栏可编辑，全世界任意图书馆 / Calibre 目录直接打开；前进/后退/刷新齐全。
-            · 【网页正文与直链直接变书并进阅读器】浏览器内「存成书并阅读」注入 JS 取 article/main 正文 → `BookImporter` 落本机 → `state.refresh()` → `onOpenBook` 直接打开阅读器；「扫描电子书直链」列出页面里 .epub/.pdf/.mobi/.txt 链接，点一下下载入库并打开。OPDS 目录下载成功后也改为直接打开阅读器，不再只丢进书架。
-            · 【阅读回调链全打通】ReaderShell → DiscoverScreen / ProfileScreen → PublicLibrarySheet → OpdsBrowseSheet / InAppLibraryBrowserSheet 全程传 `onOpenBook`，首页与分类页同样接通；此前所有下游空回调已消除。
-            · 【全世界不止 40 家】新增自定义目录：`addCustom / removeCustom / customs / all / byRegion(store) / find`，分类页与公版书库 sheet 都能添加任意 OPDS 或机构网页地址，与内置目录同等待遇（自检 / 启用 / 覆盖 / 删除）。顺手修了 `setEnabled` 用空 JSONObject 覆盖导致 `url_*` 和自定义目录被抹掉的真 bug。
-            · 【书源订阅一键导入】导入对话框新增「一键导入公开书源订阅」，填入并下载你提供的 full.json，完整映射 ruleExplore / ruleSearch / searchRule / sourceRule 等字段；导入后书源发现页即可分类浏览。地址可编辑、可换成自己的订阅，点击才联网，不打包任何规则内容。
-            · 【分类页 / 首页】筛选改为「全部 / OPDS 目录 / 机构网页 / 我添加的」，所有卡片点击都在 APP 内打开；caveat 与免责仍作为 UI 提示保留，但不再作为功能降级的理由。
-            保留 v4.7 全球 40 家目录、Gallica UA 下发、&amp; 实体还原、v4.6 首页 Bento / 分类 / 书源搜索 / M3 Expressive UI、v4.5 真 DOM 选择器与按域会话 Cookie、v4.0 全量能力与 7 条免责。新增 tools/test_fullstack.py；原有 14 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
+            用户指出「合规声明错误」：v4.8 把一处公开书源订阅地址写进 APK 做一键导入，同时把「源码不含任何书源订阅地址」的断言反转，但 APP 红色声明、首启门、strings.xml、README、LICENSES 仍写着「不预置任何订阅地址」——事实陈述与实现互相矛盾。这轮只修事实，**使用限制与责任免责一字不动**。
+            · 【事实口径改准】不打包书籍正文、书源规则内容、账号凭证；内置全球公开图书馆目录与一处可选订阅快捷**只是地址**，不含内容、仅在你主动点击后联网、可改地址或删除。同步 Compliance.SHORT/FULL、首启门说明、disclaimer_notice 字符串、SourceCompat/SourceMarket/ExtraSheets/HomeScreen 文案、README 全部章节、LICENSES 白名单；全工程不再出现「不预置订阅地址」绝对化表述。条款版本 4 → 5。
+            · 【限制与免责完整保留】「仅限你有权使用的内容」「不得用于未授权作品」「不得规避权利人的技术措施」「责任由使用者自行承担」「现状提供 / 不担保」逐字未动；7 条结构、红色横幅、首启强制确认、随时可撤销全部保留。数据与隐私条款补上「除你主动点击内置目录 / 订阅快捷所发起的连接外」，与实现一致。
+            · 【功能未削减】PUBLIC_SUBSCRIPTION、一键导入、APP 内图书馆浏览器、全球 40 家目录、自定义目录、阅读回调链全部保留；仍无 assets 目录。
+            · 【顺手修同批两处说一套做一套】`StatsScreen` 的 `takeWhile { true }.size` 恒等于「有记录总天数」，改为按 yyyy-MM-dd 逐日回溯的真实连续天数并显示「连续阅读 N 天」；首页 Hero「继续阅读」接入 `store.progress()`，显示「第 N / M 章 · 章内偏移」与章节进度条，不再只有书名。
+            新增 tools/test_compliance.py 做「声明 ↔ 实现一致性」回归；原有 16 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
 
           files: |
             app/build/outputs/apk/debug/*.apk

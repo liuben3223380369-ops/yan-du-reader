@@ -60,10 +60,10 @@ import org.json.JSONObject
 fun StatsScreen(state: ReaderState) {
     val s = state.store.stats()
     val total = s.dayMinutes.values.sum()
-    val streak = s.dayMinutes.keys.sortedDescending().takeWhile { true }.size
+    val streak = consecutiveDays(s.dayMinutes.keys)
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Text("共阅读 $total 分钟", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-        Text("记录 ${s.dayMinutes.size} 天 · 笔记 ${state.store.notes().size} 条 · 书签 ${state.store.bookmarks().size} 个",
+        Text("记录 ${s.dayMinutes.size} 天 · 连续阅读 $streak 天 · 笔记 ${state.store.notes().size} 条 · 书签 ${state.store.bookmarks().size} 个",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
         Text("阅读热力图", fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -101,3 +101,26 @@ fun StatsScreen(state: ReaderState) {
     }
 }
 
+
+/**
+ * 真实连续阅读天数：按 `yyyy-MM-dd` 从今天逐日回溯。
+ * 今天没记录时允许从昨天起算（当天还没开始读不算断签）；再往前断一天即停止。
+ * v4.8.1 修复：旧恒真写法算出来的是「有记录的总天数」，不是连续天数，会骗人。
+ */
+private fun consecutiveDays(keys: Set<String>): Int {
+    if (keys.isEmpty()) return 0
+    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+    val cal = java.util.Calendar.getInstance()
+    fun has(c: java.util.Calendar): Boolean = keys.contains(fmt.format(c.time))
+    if (!has(cal)) {
+        cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        if (!has(cal)) return 0
+    }
+    var n = 0
+    while (has(cal)) {
+        n++
+        cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        if (n > 3660) break // 防御异常数据
+    }
+    return n
+}
