@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.yuanbao.reader.catalog.PublicDomainBook
 import com.yuanbao.reader.format.BookImporter
 import com.yuanbao.reader.ui.ComplianceBanner
-import com.yuanbao.reader.ui.state.ReaderState
+import com.yuanbao.reader.ui.ReaderState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
