@@ -9,8 +9,8 @@ import kotlin.math.min
  * 支持：compression=1（不压缩）、compression=2（PalmDOC LZ77）、
  *       MOBI header 的 EXTH 元数据（书名 / 作者）、UTF-8 与 windows-1252 文本编码、
  *       KF8/AZW3 双格式文件的第一个 MOBI 分区。
- * 明确不支持：compression=17480（HUFF/CDIC，KF8 常见）、任何 DRM 加密。
- * 遇到不支持时抛出可读异常，由导入层转成用户消息，绝不静默产出乱码。
+ * v4.0 起支持 compression=17480（HUFF/CDIC，KF8/AZW3 常见），由 [HuffCdic] 解压；
+ * 非标准 HUFF 变体与任何 DRM 加密仍会抛出可读异常，绝不静默产出乱码。
  */
 data class MobiBook(
     val title: String,
@@ -57,10 +57,8 @@ object MobiParser {
         if (encryption != 0) {
             throw IllegalStateException("该文件含 DRM 加密（type=$encryption），砚读不提供解密；请使用无 DRM 的自有文件")
         }
-        if (compression == COMPRESSION_HUFF) {
-            throw IllegalStateException("该 MOBI 使用 HUFF/CDIC 压缩（常见于 AZW3），当前解析器不支持；建议先转成 EPUB")
-        }
-        if (compression != COMPRESSION_NONE && compression != COMPRESSION_PALMDOC) {
+        if (compression != COMPRESSION_NONE && compression != COMPRESSION_PALMDOC &&
+            compression != COMPRESSION_HUFF) {
             throw IllegalStateException("未知 MOBI 压缩方式 $compression")
         }
 
@@ -83,15 +81,45 @@ object MobiParser {
         var title = meta["title"] ?: ""
         val author = meta["author"] ?: ""
 
-        // 正文：1..textRecordCount 号记录，逐条解压后拼接
+        // HUFF/CDIC：记录 1 起为 HUFF + 若干 CDIC，正文记录紧随其后
+        var huffTables: HuffCdic.Tables? = null
+        var textStart = 1
+        if (compression == COMPRESSION_HUFF) {
+            var huff: ByteArray? = null
+            val cdics = mutableListOf<ByteArray>()
+            var p = 1
+            while (p < recordCount) {
+                val rec = slice(b, offsets[p], offsets.getOrElse(p + 1) { b.size })
+                when (ascii(rec, 0, 4)) {
+                    "HUFF" -> { if (huff == null) huff = rec; p++; continue }
+                    "CDIC" -> { cdics.add(rec); p++; continue }
+                    else -> break
+                }
+            }
+            if (huff == null) throw IllegalStateException("HUFF/CDIC 文件缺少 HUFF 记录")
+            huffTables = try {
+                HuffCdic.build(huff, cdics)
+            } catch (e: HuffCdic.FormatException) {
+                throw IllegalStateException("HUFF/CDIC 非标准变体：${e.message}；建议先转成 EPUB")
+            }
+            textStart = p
+        }
+
+        // 正文：逐条解压后拼接
         val out = java.io.ByteArrayOutputStream(textLength.coerceAtMost(16 * 1024 * 1024))
-        val n = min(textRecordCount, recordCount - 1)
-        for (i in 1..n) {
-            val start = offsets[i]
-            val end = offsets.getOrElse(i + 1) { b.size }
+        val n = min(textRecordCount, recordCount - textStart)
+        for (i in 0 until n) {
+            val ri = textStart + i
+            val start = offsets[ri]
+            val end = offsets.getOrElse(ri + 1) { b.size }
             val raw = slice(b, start, end)
             val decoded = when (compression) {
                 COMPRESSION_PALMDOC -> palmDocLz77(raw, recordSize)
+                COMPRESSION_HUFF -> try {
+                    HuffCdic.decode(huffTables!!, raw, recordSize)
+                } catch (e: HuffCdic.FormatException) {
+                    throw IllegalStateException("HUFF/CDIC 解码失败：${e.message}；建议先转成 EPUB")
+                }
                 else -> raw
             }
             out.write(decoded)
@@ -105,7 +133,11 @@ object MobiParser {
 
         val chapters = splitChapters(html)
         return MobiBook(title, author.ifBlank { "未知" }, chapters, encoding,
-            if (compression == COMPRESSION_NONE) "未压缩 MOBI" else "PalmDOC LZ77")
+            when (compression) {
+                COMPRESSION_NONE -> "未压缩 MOBI"
+                COMPRESSION_PALMDOC -> "PalmDOC LZ77"
+                else -> "HUFF/CDIC（KF8/AZW3）"
+            })
     }
 
     /** PalmDOC LZ77：c<0x80 为字面，0x80–0xBF 为 back-reference，0xC0+ 为「空格+字符」。 */

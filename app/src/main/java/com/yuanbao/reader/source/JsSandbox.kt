@@ -1,13 +1,16 @@
 package com.yuanbao.reader.source
 
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import android.content.Context
+import com.yuanbao.reader.core.CredentialVault
 import org.mozilla.javascript.ClassShutter
 import org.mozilla.javascript.Context as RhinoContext
+import org.mozilla.javascript.NativeArray
 import org.mozilla.javascript.NativeJSON
+import org.mozilla.javascript.NativeObject
 import org.mozilla.javascript.Scriptable
 import org.mozilla.javascript.ScriptableObject
 import org.mozilla.javascript.Undefined
+import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -15,12 +18,17 @@ import java.util.concurrent.TimeUnit
 /**
  * 完整 JS 沙箱（Rhino，MPL-2.0）：规则里的 `@js:` / 裸 JS 可执行真正的 JavaScript。
  *
+ * v4.0 全量能力：`java` 由 [LegadoJava] 以纯 JS 函数提供，覆盖通用 HTTP（全方法 +
+ * 自定义头）、使用者自有凭证、系统浏览器跳转、用户私有文件读写、标准编码原语。
+ *
  * 安全边界（没有放宽）：
- * - `ClassShutter` 全禁，JS 仍然碰不到任何 Java 类、文件、进程、反射；
- * - `java` 不是 Java 对象，是 [LegadoJava] 用纯 JS 函数注册出来的兼容桥，
- *   只暴露通用字符串/JSON/编码运算；
- * - 唯一联网能力 `java.ajax` 只做 GET、不读写 Cookie、不注入登录态、有超时与体积上限；
- * - 解释模式 + 表达式长度上限 + 单线程 + 900ms 超时放弃；每源独立作用域，不共享全局状态。
+ * - `ClassShutter` 全禁，JS 仍然碰不到任何 Java 类、进程、反射；
+ * - 凭证只从使用者手动录入并由 Android Keystore 加密的 [CredentialVault] 读取，
+ *   按 host 隔离，应用不生成、不猜测、不自动抓取；
+ * - 文件读写限应用私有 `user_files/` 目录，禁止路径穿越；
+ * - 解释模式 + 表达式长度上限 + 单线程 + 超时放弃；每源独立作用域，不共享全局状态。
+ *
+ * 使用限制与免责由 [com.yuanbao.reader.ui.Compliance] 以红色呈现。
  */
 object JsSandbox {
 
@@ -28,14 +36,19 @@ object JsSandbox {
         Thread(r, "yandu-js").apply { isDaemon = true }
     }
 
-    private val net = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .build()
-
     const val MAX_EXPR = 16000
-    private const val MAX_AJAX = 1024 * 1024
+    const val MAX_AJAX = 1024 * 1024
+
+    @Volatile private var appContext: Context? = null
+    @Volatile var vault: CredentialVault? = null
+    @Volatile var browserOpener: ((String) -> Boolean)? = null
+
+    /** 由 Application 在启动时注入：凭证容器、外部浏览器打开器。 */
+    fun configure(ctx: Context, credentialVault: CredentialVault, opener: (String) -> Boolean) {
+        appContext = ctx.applicationContext
+        vault = credentialVault
+        browserOpener = opener
+    }
 
     val available: Boolean
         get() = try {
@@ -43,22 +56,28 @@ object JsSandbox {
             true
         } catch (e: Throwable) { false }
 
-    /** 受限 GET：不携带也不持久化任何 Cookie / 账号态。 */
-    private fun ajax(url: String): String {
-        if (!url.startsWith("http://") && !url.startsWith("https://")) return ""
+    private fun safeName(name: String): String? {
+        val n = name.substringAfterLast('/').substringAfterLast('\\').trim()
+        if (n.isBlank() || n.contains("..") || n.contains(File.separator)) return null
+        return n
+    }
+
+    private fun readUserFile(name: String): String {
+        val c = appContext ?: return ""
+        val n = safeName(name) ?: return ""
+        val dir = File(c.filesDir, "user_files")
+        val f = File(dir, n)
+        return try { if (f.exists()) f.readText() else "" } catch (e: Exception) { "" }
+    }
+
+    private fun writeUserFile(name: String, content: String): Boolean {
+        val c = appContext ?: return false
+        val n = safeName(name) ?: return false
         return try {
-            val req = Request.Builder().url(url)
-                .header("User-Agent", "YanDu/3.2 (Android; rule)")
-                .get().build()
-            net.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) return ""
-                val body = r.body ?: return ""
-                if (body.contentLength() > MAX_AJAX) return ""
-                val bytes = body.bytes()
-                if (bytes.size > MAX_AJAX) return ""
-                String(bytes, Charsets.UTF_8)
-            }
-        } catch (e: Exception) { "" }
+            val dir = File(c.filesDir, "user_files").apply { mkdirs() }
+            File(dir, n).writeText(content)
+            true
+        } catch (e: Exception) { false }
     }
 
     fun eval(
@@ -83,10 +102,16 @@ object JsSandbox {
                 ScriptableObject.putProperty(scope, "result", input)
                 ScriptableObject.putProperty(scope, "src", input)
                 ScriptableObject.putProperty(scope, "baseUrl", baseUrl)
-                ScriptableObject.putProperty(scope, "result", input)
 
                 val mutableVars = vars.toMutableMap()
-                val javaBridge = LegadoJava(scope, input, baseUrl, mutableVars, ::ajax)
+                val javaBridge = LegadoJava(
+                    scope, input, baseUrl, mutableVars,
+                    { u, m, b, h -> RuleHttpClient.text(u, m, b, h, vault) },
+                    vault,
+                    { u -> browserOpener?.invoke(u) ?: false },
+                    ::readUserFile,
+                    ::writeUserFile
+                )
                 javaBridge.setParentScope(scope)
                 ScriptableObject.putProperty(scope, "java", javaBridge)
 
@@ -107,8 +132,7 @@ object JsSandbox {
                 // legado 规则常以 `result` 变量承载数组 / 对象；最后一条语句也可能是
                 // `result.push(...)` 这类返回数字，此时要回退到 result 本身。
                 val fromResult = try { scope.get("result", scope) } catch (e: Exception) { null }
-                fun complex(v: Any?) = v is org.mozilla.javascript.NativeArray ||
-                    v is org.mozilla.javascript.NativeObject
+                fun complex(v: Any?) = v is NativeArray || v is NativeObject
                 val value = when {
                     complex(evaluated) -> evaluated
                     evaluated is String -> evaluated

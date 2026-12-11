@@ -36,10 +36,17 @@ fun ReaderRoot(
     var screen by remember { mutableStateOf(Screen.Bookshelf) }
     var reading by remember { mutableStateOf<Book?>(null) }
     var splash by remember { mutableStateOf(true) }
+    var accepted by remember { mutableStateOf(Compliance.accepted(container.store)) }
     val reduceMotion = A11y.load(container.store).reduceMotion
 
     if (splash) {
         SplashScreen(onFinish = { splash = false })
+        return
+    }
+    // 首启强制确认：未确认时整个应用只有这一屏，不能跳过。
+    // 确认后所有技术能力全部可用，确认只是合规呈现，不是功能开关。
+    if (!accepted) {
+        ComplianceGate(container.store) { accepted = true }
         return
     }
 

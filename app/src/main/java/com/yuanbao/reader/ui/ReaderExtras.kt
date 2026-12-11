@@ -198,16 +198,19 @@ fun ListenSheet(
                     scope.launch {
                         httpMsg = "合成中…"
                         val text = paragraphs.firstOrNull()?.take(1200) ?: ""
-                        val bytes = HttpTtsEngine(endpoint, apiKey, voice).synthesize(text, st.rate)
-                        if (bytes == null) { httpMsg = "合成失败，请检查端点"; return@launch }
+                        val chunks = mutableListOf<ByteArray>()
+                        HttpTtsEngine(endpoint, apiKey, voice)
+                            .synthesizeStream(text, st.rate)
+                            .collect { chunks.add(it) }
+                        if (chunks.isEmpty()) { httpMsg = "合成失败，请检查端点"; return@launch }
                         withContext(Dispatchers.IO) {
                             try {
                                 val f = File(ctx.cacheDir, "http_tts.mp3")
-                                f.writeBytes(bytes)
+                                f.outputStream().use { out -> chunks.forEach { out.write(it) } }
                                 player.reset(); player.setDataSource(f.absolutePath); player.prepare(); player.start()
                             } catch (e: Exception) { }
                         }
-                        httpMsg = "已播放自托管音频"
+                        httpMsg = "已流式接收 ${chunks.size} 块并播放"
                     }
                 }) { Text("试听首段", fontSize = 12.sp) }
                 if (httpMsg.isNotBlank()) Text(httpMsg, fontSize = 11.sp,

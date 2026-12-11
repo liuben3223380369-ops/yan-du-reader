@@ -1,5 +1,6 @@
 package com.yuanbao.reader.sync
 
+import com.yuanbao.reader.core.CredentialVault
 import com.yuanbao.reader.model.Progress
 import com.yuanbao.reader.model.SyncTargetConfig
 import com.yuanbao.reader.store.Store
@@ -51,11 +52,21 @@ object SyncEngine {
         return l.deviceId.compareTo(r.deviceId)
     }
 
-    suspend fun fullSync(store: Store, targets: List<SyncTargetConfig>): String = withContext(Dispatchers.IO) {
+    suspend fun fullSync(
+        store: Store,
+        targets: List<SyncTargetConfig>,
+        vault: CredentialVault? = null
+    ): String = withContext(Dispatchers.IO) {
         val active = targets.filter { it.enabled && it.baseUrl.isNotBlank() }
         if (active.isEmpty()) return@withContext "没有启用的同步目标"
         val report = StringBuilder()
-        val backup = store.exportBackup().toString()
+        // 端到端加密：开启后同步目标只看到密文，口令来自使用者自有凭证库
+        val (backup, encrypted) = if (vault != null) {
+            SyncE2EE.wrap(store.exportBackup().toString(), store, vault)
+        } else {
+            store.exportBackup().toString() to false
+        }
+        if (encrypted) report.append("整库备份已端到端加密\n")
         var mergedCount = 0
         for (t in active) {
             val adapter = try { SyncFactory.create(t) } catch (e: Exception) { null }
@@ -67,7 +78,9 @@ object SyncEngine {
             var pulled = 0
             if (remoteRaw != null) {
                 try {
-                    val root = JSONObject(remoteRaw)
+                    val plain = if (vault != null)
+                        SyncE2EE.unwrap(remoteRaw, store, vault) else remoteRaw
+                    val root = JSONObject(plain)
                     val arr = root.optJSONArray("progress")
                     val remote = if (arr != null) (0 until arr.length()).mapNotNull { i ->
                         val o = arr.optJSONObject(i) ?: return@mapNotNull null

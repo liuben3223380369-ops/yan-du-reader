@@ -1,6 +1,7 @@
 package com.yuanbao.reader.source
 
 import android.util.Base64
+import com.yuanbao.reader.core.CredentialVault
 import org.json.JSONArray
 import org.json.JSONObject
 import org.mozilla.javascript.BaseFunction
@@ -18,26 +19,32 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * legado 规则里的 `java.*` 内置对象（净室实现，只暴露通用字符串 / JSON / 编码运算）。
+ * legado 规则里的 `java.*` 内置对象（净室实现，通用字符串 / JSON / 编码 / HTTP 运算）。
  *
- * 设计边界（重要）：
- * - 全部方法用 Rhino `BaseFunction` 注册成**纯 JS 函数**，不开放任何 Java 类、
- *   反射、文件、进程；`ClassShutter` 仍然全禁。
- * - `ajax` 是唯一会联网的方法：只 GET、不携带/写入 Cookie、不注入登录态、
- *   超时与响应体上限由调用方控制；不实现验证码、不实现 DRM 解密。
- * - `getCookie` / `startBrowser` / 登录态相关一律返回空字符串（合规不做）。
- * - AES/MD5/Base64 只是标准密码学原语，用于还原规则指向的页面里已有的公开文本，
- *   不针对任何站点做专用破解，也不预置任何站点规则。
+ * v4.0 起按「全量技术能力」放开，全部仍为中性通用组件：
+ * - 所有方法注册成 Rhino `BaseFunction` **纯 JS 函数**，`ClassShutter` 仍全禁，
+ *   JS 碰不到任何 Java 类、反射、进程。
+ * - HTTP 走 [RuleHttpClient]：GET/POST/PUT/PATCH/DELETE/HEAD、自定义头与请求体；
+ *   凭证只从 [CredentialVault] 读取（使用者手动录入、按 host 隔离、Keystore 加密）。
+ * - `getCookie` / `setCookie` 只读写使用者自己的凭证；`startBrowser` 只打开系统浏览器，
+ *   由使用者自行登录，应用不自动填表、不识别验证码、不抓取会话。
+ * - `getFile` / `readFile` 只读取使用者放在应用私有目录里的文件。
+ * - AES/MD5/Base64 是标准密码学原语，用于通用容器与文本解码；
+ *   不内置任何站点密钥、签名算法、验证码识别或反爬绕过逻辑；不实现密钥提取。
  *
- * 未知方法由 `get()` 兜底返回一个空函数，避免旧规则因 `java.xxx is not a function`
- * 整条崩掉；诊断层会把这类降级记进导入报告。
+ * 应用不校验使用方式是否合规，限制与免责由 [com.yuanbao.reader.ui.Compliance] 以红色呈现。
+ * 未知方法由 `get()` 兜底返回空函数，避免旧规则整条崩掉。
  */
 class LegadoJava(
     private val scope: Scriptable,
     private val raw: String,
     private val baseUrl: String,
     private val vars: MutableMap<String, String>,
-    private val fetch: (String) -> String
+    private val http: (String, String, String?, Map<String, String>) -> String,
+    private val vault: CredentialVault? = null,
+    private val openBrowser: (String) -> Boolean = { false },
+    private val readUserFile: (String) -> String = { "" },
+    private val writeUserFile: (String, String) -> Boolean = { _, _ -> false }
 ) : ScriptableObject() {
 
     override fun getClassName(): String = "LegadoJava"
@@ -75,11 +82,41 @@ class LegadoJava(
             RuleEvaluator.jsonPath(path, content).trim()
         }
         "getElements" -> elements(str(a.getOrNull(0)), if (a.size > 1) str(a[1]) else raw)
-        "ajax", "ajaxAll" -> fetch(str(a.getOrNull(0)))
+        // 通用 HTTP：GET / POST / 自定义方法，凭证只来自使用者手动录入的 vault
+        "ajax", "ajaxAll", "getAjax" -> http(str(a.getOrNull(0)), "GET", null, emptyMap())
+        "post", "ajaxPost", "postJson", "ajaxPostJson" ->
+            http(str(a.getOrNull(0)), "POST", str(a.getOrNull(1)), emptyMap())
+        "request", "http" ->
+            http(str(a.getOrNull(0)), str(a.getOrNull(1)).ifBlank { "GET" },
+                a.getOrNull(2)?.let { str(it) }, parseHeaders(a.getOrNull(3)))
         "put" -> {
             vars[str(a.getOrNull(0))] = str(a.getOrNull(1)); ""
         }
         "get" -> vars[str(a.getOrNull(0))] ?: ""
+        "getCookie" -> vault?.forUrl(if (a.isNotEmpty()) str(a[0]) else baseUrl)?.first ?: ""
+        "setCookie" -> {
+            val target = if (a.size > 1) str(a[0]) else baseUrl
+            val value = if (a.size > 1) str(a[1]) else str(a.getOrNull(0))
+            val h = try { java.net.URI(target).host ?: "" } catch (e: Exception) { "" }
+            if (h.isBlank()) "" else {
+                vault?.put(CredentialVault.Entry(h, value)); ""
+            }
+        }
+        "getHeader", "getHeaders" -> {
+            val m = vault?.forUrl(baseUrl)?.second ?: emptyMap()
+            val o = JSONObject()
+            m.forEach { (k, v) -> o.put(k, v) }
+            o.toString()
+        }
+        "getCookieMap" -> {
+            val c = vault?.forUrl(baseUrl)?.first ?: ""
+            JSONObject().put("cookie", c).toString()
+        }
+        "startBrowser", "openBrowser", "openUrl" -> openBrowser(str(a.getOrNull(0))).toString()
+        "getFile", "readFile", "readAsset" -> readUserFile(str(a.getOrNull(0)))
+        "saveFile", "writeFile" -> writeUserFile(str(a.getOrNull(0)), str(a.getOrNull(1))).toString()
+        "getZipStringContent" -> readUserFile(str(a.getOrNull(0)))
+        "log", "logDebug" -> { vars["__log"] = str(a.getOrNull(0)); "" }
         "md5Encode" -> md5(str(a.getOrNull(0)))
         "md5Encode32" -> md5(str(a.getOrNull(0)))
         "base64Encode" -> try {
@@ -99,11 +136,29 @@ class LegadoJava(
         )
         "timeFormat" -> timeFormat(str(a.getOrNull(0)), a.getOrNull(1)?.let { str(it) })
         "toNumChapter" -> toNumChapter(str(a.getOrNull(0)))
-        "log", "logDebug" -> ""
-        "getCookie", "getCookieMap", "setCookie", "startBrowser", "openBrowser",
-        "getZipStringContent", "getFile", "readFile", "saveFile",
-        "getSecretKey", "getLoginInfo", "getBook" -> "" // 登录态 / 文件 / 浏览器：合规不做
+        // 以下为 legado 内部对象，规则一般只作判空；返回空字符串不中断整条规则
+        "getSecretKey", "getLoginInfo", "getBook", "getSource", "getUi" -> ""
         else -> "" // 未知方法降级，不抛异常
+    }
+
+    /** 解析规则传入的 header 对象（JSONObject / "K: V" 行 / JSON 字符串）。 */
+    private fun parseHeaders(v: Any?): Map<String, String> {
+        if (v == null) return emptyMap()
+        val s = str(v)
+        if (s.isBlank()) return emptyMap()
+        val out = linkedMapOf<String, String>()
+        if (s.trimStart().startsWith("{")) {
+            try {
+                val o = JSONObject(s)
+                o.keys().forEach { k -> out[k] = o.optString(k) }
+                return out
+            } catch (e: Exception) { }
+        }
+        s.lines().forEach { line ->
+            val i = line.indexOf(':')
+            if (i > 0) out[line.substring(0, i).trim()] = line.substring(i + 1).trim()
+        }
+        return out
     }
 
     /** 返回 JS 数组，元素支持 .text() / .attr(name) / .html()，兼容 legado 的 toArray().map(o=>...)。 */

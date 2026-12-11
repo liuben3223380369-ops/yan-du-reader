@@ -40,6 +40,9 @@ object ThemeStore {
         return store.raw("theme.json").optString("id", "paper")
     }
 
+    /** 导入外部色板后清掉进程内缓存，下一次 of() 重新读盘。 */
+    fun invalidate() { customPack = null }
+
     fun hydrate(store: Store) {
         if (customPack != null) return
         val o = store.raw("theme_custom.json")

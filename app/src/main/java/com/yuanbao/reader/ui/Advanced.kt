@@ -259,7 +259,9 @@ fun AdvancedSections(
                 Spacer(Modifier.height(6.dp))
                 TextButton(onClick = {
                     scope.safeLaunch("FullSync") {
-                        state.message = SyncEngine.fullSync(store, store.syncTargets())
+                        state.message = SyncEngine.fullSync(
+                            store, store.syncTargets(), state.engine.vault
+                        )
                     }
                 }) { Text("按逻辑时钟合并全部同步目标", fontSize = 12.sp) }
             }

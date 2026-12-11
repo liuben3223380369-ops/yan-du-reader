@@ -4,12 +4,9 @@ import com.yuanbao.reader.model.BookSource
 import com.yuanbao.reader.model.RuleSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLDecoder
-import java.util.concurrent.TimeUnit
 
 /**
  * 导入结果诊断。**不静默**：用户能看见多少条真正映射出规则、多少条依赖脚本、
@@ -58,12 +55,8 @@ object SourceCompat {
 
     private const val MAX_BYTES = 20L * 1024 * 1024
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .build()
+    /** 使用者自有凭证，由 AppContainer 注入；链接需要认证时按 host 匹配注入。 */
+    @Volatile var vault: com.yuanbao.reader.core.CredentialVault? = null
 
     fun isUrl(s: String): Boolean {
         val t = s.trim()
@@ -86,26 +79,15 @@ object SourceCompat {
         val url = normalize(t)
         if (!url.startsWith("http://") && !url.startsWith("https://"))
             return@withContext null to "链接里没有可下载的 src 地址"
-        try {
-            val req = Request.Builder().url(url)
-                .header("User-Agent", "YanDu/3.2 (Android; source import)")
-                .header("Accept", "application/json, text/plain, */*")
-                .get().build()
-            client.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) return@withContext null to "HTTP ${r.code}"
-                val body = r.body ?: return@withContext null to "响应体为空"
-                if (body.contentLength() > MAX_BYTES)
-                    return@withContext null to "文件超过 20MB，已拒绝"
-                val bytes = body.bytes()
-                if (bytes.size > MAX_BYTES)
-                    return@withContext null to "文件超过 20MB，已拒绝"
-                val text = String(bytes, Charsets.UTF_8).trim().removePrefix("\uFEFF")
-                if (text.isBlank()) return@withContext null to "下载内容为空"
-                text to null
-            }
-        } catch (e: Exception) {
-            null to (e.message?.take(90) ?: "下载失败")
-        }
+        val resp = RuleHttpClient.call(
+            url, "GET", null,
+            mapOf("Accept" to "application/json, text/plain, */*"),
+            vault, MAX_BYTES
+        )
+        if (!resp.ok) return@withContext null to (resp.error.ifBlank { "HTTP ${resp.code}" })
+        val text = resp.body.trim().removePrefix("\uFEFF")
+        if (text.isBlank()) return@withContext null to "下载内容为空"
+        text to null
     }
 
     /** 字段别名：legado 的 rule* / *Rule / 砚读原生，三套全认。 */

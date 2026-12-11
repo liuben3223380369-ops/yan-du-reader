@@ -13,17 +13,26 @@ android {
         applicationId = "com.yuanbao.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "3.2.0"
+        versionCode = 13
+        versionName = "4.0.0"
     }
 
     signingConfigs {
-        // 演示用固定签名（与 AOSP debug.keystore 同性质）。正式上架务必替换为你自己的私钥。
+        // v4.0：CI 提供 secrets 时使用使用者自己的正式私钥；否则回退演示签名。
+        // 正式私钥不入库、不写死，只通过环境变量指向 runner 上临时解码的文件。
         create("appRelease") {
-            storeFile = file("release.jks")
-            storePassword = "yandu2026"
-            keyAlias = "yandu"
-            keyPassword = "yandu2026"
+            val official = System.getenv("YANDU_KEYSTORE")?.let { file(it) }
+            if (official != null && official.exists()) {
+                storeFile = official
+                storePassword = System.getenv("YANDU_STORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("YANDU_KEY_ALIAS") ?: "yandu"
+                keyPassword = System.getenv("YANDU_KEY_PASSWORD") ?: ""
+            } else {
+                storeFile = file("release.jks")
+                storePassword = "yandu2026"
+                keyAlias = "yandu"
+                keyPassword = "yandu2026"
+            }
         }
     }
 

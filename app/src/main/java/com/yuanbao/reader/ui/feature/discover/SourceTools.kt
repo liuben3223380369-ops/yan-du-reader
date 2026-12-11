@@ -60,6 +60,8 @@ fun SourceProbeSheet(state: ReaderState, scope: CoroutineScope, onDismiss: () ->
                 .padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
             Text("书源体检", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(6.dp))
+            ComplianceBanner(compact = true)
             Spacer(Modifier.height(4.dp))
             Text("在你自己的网络里逐源实测：连通 / 搜索 / 目录 / 正文。应用不预置任何书源。",
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -184,6 +186,8 @@ fun PublicLibrarySheet(state: ReaderState, scope: CoroutineScope, onDismiss: () 
                 .padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
             Text("公版书库", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(6.dp))
+            ComplianceBanner(compact = true)
             Spacer(Modifier.height(4.dp))
             Text("公共领域 / 开放获取目录（OPDS）。默认全部关闭，不自动联网、不预置书籍。"
                 + "地址可能随服务方调整，请在自己的网络下自检。",
@@ -295,6 +299,7 @@ private fun OpdsBrowseSheet(
                     modifier = Modifier.weight(1f))
                 TextButton(onClick = onDismiss) { Text("关闭", fontSize = 12.sp) }
             }
+            ComplianceBanner(compact = true)
             Spacer(Modifier.height(8.dp))
             if (loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -425,6 +430,8 @@ fun SourceImportDialog(
         title = { Text("导入书源", style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(Modifier.fillMaxWidth()) {
+                ComplianceBanner(compact = true)
+                Spacer(Modifier.height(8.dp))
                 Text("粘贴 https 直链、legado:// 导入链接，或直接粘贴书源 JSON。\n"
                     + "也可以从本地文件读取。应用不预置任何书源与内容。",
                     fontSize = 11.sp, lineHeight = 16.sp,

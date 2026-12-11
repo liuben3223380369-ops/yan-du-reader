@@ -202,14 +202,15 @@ def main():
     for k in ["getString", "getElements", "ajax", "md5Encode", "aesBase64DecodeToString",
               "toNumChapter", "timeFormat", "base64Decode", "put", "get"]:
         check(k in lj, f"java.{k}")
-    check('"getCookie"' in lj and '"startBrowser"' in lj, "登录态/浏览器能力明确不实现")
+    check('"getCookie"' in lj and '"startBrowser"' in lj, "凭证与浏览器能力已实现")
     check("ClassShutter { _ -> false }" in src("source/JsSandbox.kt"), "ClassShutter 仍全禁")
     check("javaBridge" in src("source/JsSandbox.kt") or "LegadoJava(" in src("source/JsSandbox.kt"),
           "注入 java 桥")
     check("NativeJSON.stringify" in src("source/JsSandbox.kt"), "JS 数组结果序列化为 JSON")
     check("MAX_AJAX" in src("source/JsSandbox.kt"), "ajax 响应体积上限")
-    check("不读写 Cookie" in src("source/JsSandbox.kt") or "不读写 Cookie" in lj,
-          "ajax 不读写 Cookie")
+    check("CredentialVault" in src("source/JsSandbox.kt") and
+          "AndroidKeyStore" in src("core/CredentialVault.kt"),
+          "凭证只来自使用者手动录入并由 Keystore 加密")
 
     print("F. 引擎接线")
     se = src("source/SourceEngine.kt")
@@ -232,7 +233,7 @@ def main():
     check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")), "无 assets 目录")
     check("DRM" in lj or "DRM" in compat, "文档明确不实现 DRM")
     g = read("app/build.gradle.kts")
-    check('versionName = "3.2.0"' in g and "versionCode = 12" in g, "版本 3.2.0 / 12")
+    check('versionName = "4.0.0"' in g and "versionCode = 13" in g, "版本 4.0.0 / 13")
     r = read("README.md")
     check("## v3.2.0" in r, "README 有 v3.2.0 章节")
 

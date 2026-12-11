@@ -1,6 +1,7 @@
 package com.yuanbao.reader.source
 
 import com.yuanbao.reader.content.ContentPipeline
+import com.yuanbao.reader.core.CredentialVault
 import com.yuanbao.reader.model.Book
 import com.yuanbao.reader.model.BookSource
 import com.yuanbao.reader.model.Chapter
@@ -35,12 +36,20 @@ class SourceEngine(
         .followRedirects(true)
         .build()
 ) {
+    /** 使用者自有凭证，由 AppContainer 注入；为空时不注入任何 Cookie。 */
+    var vault: CredentialVault? = null
+
     private fun headers(source: BookSource): MutableMap<String, String> {
-        val m = mutableMapOf<String, String>("User-Agent" to "YanDu/1.0 (Android)")
+        val m = linkedMapOf<String, String>("User-Agent" to "YanDu/4.0 (Android)")
         try {
             val o = JSONObject(source.headersJson.ifBlank { "{}" })
             o.keys().forEach { m[it] = o.optString(it) }
         } catch (e: Exception) { }
+        // 只追加使用者手动录入、且按 host 隔离的凭证；不覆盖书源显式声明的同名头
+        vault?.forUrl(source.baseUrl.ifBlank { source.searchUrl })?.let { (cookie, extra) ->
+            if (cookie.isNotBlank() && !m.containsKey("Cookie")) m["Cookie"] = cookie
+            extra.forEach { (k, v) -> if (!m.containsKey(k)) m[k] = v }
+        }
         return m
     }
 

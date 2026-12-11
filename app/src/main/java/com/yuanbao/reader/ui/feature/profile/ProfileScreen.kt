@@ -74,6 +74,7 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item { ProfileHeaderCard(ctx, state, tick) { tick++ } }
+        item { ComplianceBanner() }
 
         item {
             CategoryCard("阅读外观", "改动即时生效，写入全局默认配置") {
@@ -106,6 +107,15 @@ fun ProfileScreen(
                 ProfileRow("公版书库", "公共领域 OPDS 目录 · 默认关闭", RowTail.Chevron) {
                     page = null; toolSheet = "library"
                 }
+                ProfileRow("自有凭证 / Cookie", "Keystore 加密 · 按域名隔离", RowTail.Chevron) {
+                    page = null; toolSheet = "credentials"
+                }
+                ProfileRow("书源评分与订阅", "本机评分 · 地址全部由你添加", RowTail.Chevron) {
+                    page = null; toolSheet = "market"
+                }
+                ProfileRow("扫描 OCR 文本层", "自带推理端点 · 可选实测", RowTail.Chevron) {
+                    page = null; toolSheet = "ocr"
+                }
                 ProfileRow("替换与净化规则", "${state.rules.size} 条", RowTail.Summary)
                 ProfileRow("离线与缓存", "$bookCount 册在架", RowTail.Chevron) {
                     page = ProfilePage.Cache
@@ -129,6 +139,9 @@ fun ProfileScreen(
                 ProfileRow("整库备份与迁移", "书架 / 书源 / 笔记 / 进度", RowTail.Chevron) {
                     page = ProfilePage.Backup
                 }
+                ProfileRow("端到端同步加密", "PBKDF2 + AES-256-GCM", RowTail.Chevron) {
+                    page = null; toolSheet = "e2ee"
+                }
             }
         }
 
@@ -136,6 +149,9 @@ fun ProfileScreen(
             CategoryCard("进阶能力", "按需启用，不默认占用资源") {
                 ProfileRow("AI 伴读 · 听书 · RSS", "需自带端点", RowTail.Chevron) {
                     page = ProfilePage.Advanced
+                }
+                ProfileRow("本机 / 自托管模型", "自带权重路径与端点", RowTail.Chevron) {
+                    page = null; toolSheet = "localmodel"
                 }
                 ProfileRow("多用户本地档案", state.store.currentProfile(), RowTail.Chevron) {
                     page = ProfilePage.Appearance
@@ -148,7 +164,14 @@ fun ProfileScreen(
 
         item {
             CategoryCard("关于与诊断", "开发态信息统一收口，不再出现在主界面") {
-                ProfileRow("版本", "砚读 3.2.0 · API 36", RowTail.Summary)
+                ProfileRow("版本", "砚读 4.0.0 · API 36", RowTail.Summary)
+                ProfileRow("⚠ 合规与免责（必读）", "仅限你有权使用的内容 · 红色声明",
+                    RowTail.Chevron) {
+                    page = null; toolSheet = "disclaimer"
+                }
+                ProfileRow("主题色板", "自定义配色导入 / 导出", RowTail.Chevron) {
+                    page = null; toolSheet = "themeio"
+                }
                 ProfileRow("排版守恒诊断", "TextMeasurer 同引擎 · 严格连续切片", RowTail.Chevron) {
                     page = ProfilePage.About
                 }
@@ -163,6 +186,13 @@ fun ProfileScreen(
         "probe" -> SourceProbeSheet(state, scope, onDismiss = { toolSheet = null })
         "library" -> PublicLibrarySheet(state, scope, onDismiss = { toolSheet = null })
         "import" -> SourceImportDialog(state, scope, onDismiss = { toolSheet = null })
+        "credentials" -> CredentialsSheet(state, onDismiss = { toolSheet = null })
+        "ocr" -> OcrSheet(state, scope, onDismiss = { toolSheet = null })
+        "e2ee" -> E2eeSheet(state, onDismiss = { toolSheet = null })
+        "localmodel" -> LocalModelSheet(state, onDismiss = { toolSheet = null })
+        "market" -> MarketSheet(state, onDismiss = { toolSheet = null })
+        "themeio" -> ThemeIoSheet(state, onAppearanceChanged, onDismiss = { toolSheet = null })
+        "disclaimer" -> DisclaimerSheet(state, onDismiss = { toolSheet = null })
     }
 
     val current = page
@@ -332,9 +362,11 @@ private fun SourceSection(ctx: Context, state: ReaderState) {
 @Composable
 private fun AboutSection() {
     SectionCard("版本与合规") {
-        ProfileRow("版本", "砚读 3.2.0 / versionCode 12", RowTail.Summary)
+        DisclaimerBlock()
+        Spacer(Modifier.height(10.dp))
+        ProfileRow("版本", "砚读 4.0.0 / versionCode 13", RowTail.Summary)
         ProfileRow("目标平台", "Android 16 · API 36 · edge-to-edge", RowTail.Summary)
-        ProfileRow("签名", "演示私钥 · 未混淆 · 不可直接上架", RowTail.Summary)
+        ProfileRow("签名", "CI 支持正式私钥（提供 secrets 时），否则演示签名", RowTail.Summary)
         Text("只借鉴主流阅读器的信息架构与交互范式，不移植 GPL/AGPL 代码、"
             + "不复制美术资产与 Logo、不预置书源与内容、不预置非自由字体。",
             fontSize = 11.sp, lineHeight = 18.sp,

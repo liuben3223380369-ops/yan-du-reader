@@ -17,10 +17,17 @@ data class EpubStyleHint(
     val firstLineIndent: Float? = null,
     val pageMargin: Float? = null,
     val justify: Boolean? = null,
-    val colorHex: String? = null
+    val colorHex: String? = null,
+    // v4.0 扩展：字距 / 段距 / 字族 / 字重，覆盖 EPUB 里更完整的排版声明
+    val letterSpacing: Float? = null,
+    val paragraphSpacing: Float? = null,
+    val fontFamily: String? = null,
+    val fontWeight: String? = null
 ) {
     fun isEmpty() = fontSize == null && lineSpacing == null && firstLineIndent == null &&
-        pageMargin == null && justify == null && colorHex == null
+        pageMargin == null && justify == null && colorHex == null &&
+        letterSpacing == null && paragraphSpacing == null &&
+        fontFamily == null && fontWeight == null
 
     fun toJson() = JSONObject().apply {
         if (fontSize != null) put("fontSize", fontSize.toDouble())
@@ -29,6 +36,10 @@ data class EpubStyleHint(
         if (pageMargin != null) put("pageMargin", pageMargin.toDouble())
         if (justify != null) put("justify", justify)
         if (colorHex != null) put("colorHex", colorHex)
+        if (letterSpacing != null) put("letterSpacing", letterSpacing.toDouble())
+        if (paragraphSpacing != null) put("paragraphSpacing", paragraphSpacing.toDouble())
+        if (fontFamily != null) put("fontFamily", fontFamily)
+        if (fontWeight != null) put("fontWeight", fontWeight)
     }
 
     companion object {
@@ -38,7 +49,11 @@ data class EpubStyleHint(
             if (o.has("firstLineIndent")) o.optDouble("firstLineIndent").toFloat() else null,
             if (o.has("pageMargin")) o.optDouble("pageMargin").toFloat() else null,
             if (o.has("justify")) o.optBoolean("justify") else null,
-            if (o.has("colorHex")) o.optString("colorHex") else null
+            if (o.has("colorHex")) o.optString("colorHex") else null,
+            if (o.has("letterSpacing")) o.optDouble("letterSpacing").toFloat() else null,
+            if (o.has("paragraphSpacing")) o.optDouble("paragraphSpacing").toFloat() else null,
+            if (o.has("fontFamily")) o.optString("fontFamily") else null,
+            if (o.has("fontWeight")) o.optString("fontWeight") else null
         )
 
         /** 把 CSS 提示叠加到全局默认配置，生成单本覆盖配置。 */
@@ -49,7 +64,9 @@ data class EpubStyleHint(
                 lineSpacing = hint.lineSpacing?.coerceIn(1.1f, 2.6f) ?: base.lineSpacing,
                 firstLineIndent = hint.firstLineIndent?.coerceIn(0f, 4f) ?: base.firstLineIndent,
                 pageMargin = hint.pageMargin?.coerceIn(8f, 56f) ?: base.pageMargin,
-                justify = hint.justify ?: base.justify
+                justify = hint.justify ?: base.justify,
+                letterSpacing = hint.letterSpacing?.coerceIn(-1f, 4f) ?: base.letterSpacing,
+                paragraphSpacing = hint.paragraphSpacing?.coerceIn(0f, 48f) ?: base.paragraphSpacing
             )
         }
     }
@@ -57,8 +74,11 @@ data class EpubStyleHint(
 
 object EpubCss {
 
-    private val selectorRe = Regex("(^|[,])\\s*(body|html|p|div|\\.calibre|\\.para|\\.bodytext)\\b",
-        RegexOption.IGNORE_CASE)
+    private val selectorRe = Regex(
+        "(^|[,])\\s*(\\*|body|html|p|div|span|section|article|blockquote|li|h[1-6]|" +
+            "\\.calibre|\\.para|\\.bodytext|\\.chapter|\\.content|\\.text|\\.[\\w-]+|#[\\w-]+)\\b",
+        RegexOption.IGNORE_CASE
+    )
 
     /** 解析 `<style>` 块与外链 CSS 的合并文本。 */
     fun parse(cssText: String): EpubStyleHint {
@@ -68,6 +88,10 @@ object EpubCss {
         var margin: Float? = null
         var justify: Boolean? = null
         var color: String? = null
+        var letterSpacing: Float? = null
+        var paragraphSpacing: Float? = null
+        var fontFamily: String? = null
+        var fontWeight: String? = null
 
         cssText.replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
             .split('}').forEach { chunk ->
@@ -94,10 +118,23 @@ object EpubCss {
                             else -> justify
                         }
                         "color" -> color = colorHex(v) ?: color
+                        "letter-spacing" -> {
+                            val n = Regex("([0-9.]+)").find(v)?.groupValues?.get(1)?.toFloatOrNull()
+                            if (n != null) letterSpacing = n.coerceIn(-1f, 4f)
+                        }
+                        "margin-top", "margin-bottom", "padding-top", "padding-bottom" -> {
+                            val n = px(v)
+                            if (n != null && n > 0f) paragraphSpacing = n.coerceIn(0f, 48f)
+                        }
+                        "font-family" -> fontFamily = v.split(',')[0].trim().trim('"', '\'')
+                        "font-weight" -> fontWeight = v
                     }
                 }
             }
-        return EpubStyleHint(fontSize, lineSpacing, indent, margin, justify, color)
+        return EpubStyleHint(
+            fontSize, lineSpacing, indent, margin, justify, color,
+            letterSpacing, paragraphSpacing, fontFamily, fontWeight
+        )
     }
 
     /** 收集 XHTML 内联 `<style>` 与 `<link rel=stylesheet>` 指向的 CSS 文本。 */

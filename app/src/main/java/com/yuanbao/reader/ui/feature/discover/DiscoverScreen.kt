@@ -69,6 +69,8 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
+        ComplianceBanner(compact = true)
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = keyword, onValueChange = { keyword = it },

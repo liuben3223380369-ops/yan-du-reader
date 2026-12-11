@@ -160,10 +160,12 @@ object CompanionSettings {
 
     fun load(store: Store): CompanionConfig {
         val o = store.raw(KEY)
-        return CompanionConfig(
+        val base = CompanionConfig(
             o.optString("endpoint"), o.optString("apiKey"), o.optString("model"),
             o.optBoolean("enabled", false)
         )
+        // 使用者启用本机/自托管推理端点时自动覆盖，所有 AI 调用点无需改动
+        return LocalModelBridge.apply(base, LocalModelBridge.load(store))
     }
 
     fun save(store: Store, c: CompanionConfig) {
