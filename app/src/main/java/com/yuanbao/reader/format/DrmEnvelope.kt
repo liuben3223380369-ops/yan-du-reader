@@ -29,37 +29,43 @@ object DrmEnvelope {
     fun isEnvelope(bytes: ByteArray): Boolean =
         bytes.size > MAGIC.length && String(bytes.copyOfRange(0, MAGIC.length), Charsets.UTF_8) == MAGIC
 
-    fun parseHeader(bytes: ByteArray): Header? = try {
-        val nl = bytes.indexOfFirst { it == '\n'.code.toByte() }
-        if (nl < 0) return null
-        val line = String(bytes.copyOfRange(0, nl), Charsets.UTF_8).trim()
-        if (!line.startsWith(MAGIC)) return null
-        val p = line.split('|')
-        if (p.size < 4) return null
-        Header(p[1], hex(p[2]), hex(p[3]))
-    } catch (_: Exception) { null }
+    fun parseHeader(bytes: ByteArray): Header? {
+        return try {
+            val nl = bytes.indexOfFirst { it == '\n'.code.toByte() }
+            if (nl < 0) return null
+            val line = String(bytes.copyOfRange(0, nl), Charsets.UTF_8).trim()
+            if (!line.startsWith(MAGIC)) return null
+            val p = line.split('|')
+            if (p.size < 4) return null
+            Header(p[1], hex(p[2]), hex(p[3]))
+        } catch (_: Exception) { null }
+    }
 
     /**
      * 用使用者自有口令解包；口令为空或从凭证库取不到时返回 null，
      * 由调用方明确提示「需要你提供该文件的密钥」，不假装成功。
      */
-    fun unwrap(bytes: ByteArray, password: CharArray): ByteArray? = try {
-        val h = parseHeader(bytes) ?: return null
-        val nl = bytes.indexOfFirst { it == '\n'.code.toByte() }
-        val body = bytes.copyOfRange(nl + 1, bytes.size)
-        val key = derive(password, h.salt, 32)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, h.iv))
-        cipher.doFinal(body)
-    } catch (_: Exception) { null }
+    fun unwrap(bytes: ByteArray, password: CharArray): ByteArray? {
+        return try {
+            val h = parseHeader(bytes) ?: return null
+            val nl = bytes.indexOfFirst { it == '\n'.code.toByte() }
+            val body = bytes.copyOfRange(nl + 1, bytes.size)
+            val key = derive(password, h.salt, 32)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, h.iv))
+            cipher.doFinal(body)
+        } catch (_: Exception) { null }
+    }
 
     /** 使用者把自己的口令按 host 存进凭证库后，按文件名兜底匹配取出。 */
     fun passwordFor(vault: CredentialVault?, fileName: String): CharArray? {
         if (vault == null) return null
-        val host = File(fileName).nameWithoutExtension
-        val entry = vault.forUrl("ydenc://$host")
-        val raw = entry.second["X-Envelope-Key"] ?: entry.first
-        return raw.takeIf { it.isNotBlank() }?.toCharArray()
+        return try {
+            val host = File(fileName).nameWithoutExtension
+            val entry = vault.forUrl("ydenc://$host")
+            val raw = entry.second["X-Envelope-Key"] ?: entry.first
+            raw.takeIf { it.isNotBlank() }?.toCharArray()
+        } catch (_: Exception) { null }
     }
 
     private fun derive(pw: CharArray, salt: ByteArray, len: Int): ByteArray {
