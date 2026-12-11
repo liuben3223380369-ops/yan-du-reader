@@ -28,6 +28,8 @@ import com.yuanbao.reader.source.PublicCatalogs
 import com.yuanbao.reader.ui.OpdsBrowseSheet
 import com.yuanbao.reader.ui.components.InAppLibraryBrowserSheet
 import com.yuanbao.reader.ui.Expressive
+import com.yuanbao.reader.ui.AdaptiveHome
+import com.yuanbao.reader.ui.AdaptiveSection
 import com.yuanbao.reader.ui.components.CoverImage
 import com.yuanbao.reader.ui.components.PublicBookSheet
 import com.yuanbao.reader.ui.pressScale
@@ -65,6 +67,14 @@ fun HomeScreen(
     val stats = remember(state.books.size) { state.store.stats() }
     val todayMinutes = stats.dayMinutes.entries.lastOrNull()?.value ?: 0
     val featured = remember { PublicDomainBooks.featured(System.currentTimeMillis()) }
+    // 完整版本：这一屏的卡片由真实状态生成，不是写死的占位
+    val adaptiveSlots = AdaptiveHome.plan(
+        bookCount = books.size,
+        sourceCount = state.sources.size,
+        todayMinutes = todayMinutes,
+        streak = AdaptiveHome.streakOf(stats.dayMinutes.keys),
+        hasRecent = recent != null
+    )
 
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -86,6 +96,9 @@ fun HomeScreen(
                 HeroContinue(recent, onOpenBook, onNavigate)
             }
         }
+
+        // —— 生成式布局：按此刻状态出现/排序的卡片 ——
+        item { AdaptiveSection(adaptiveSlots, reduceMotion, onNavigate) }
 
         // —— Bento：发现区，错落容器 ——
         item {

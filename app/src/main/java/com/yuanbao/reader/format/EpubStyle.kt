@@ -6,9 +6,9 @@ import org.json.JSONObject
 /**
  * EPUB CSS 子集解析（不是 Readium 级排版引擎，也不宣称是）。
  *
- * 覆盖出版物里真正影响「重排文本观感」的 6 类声明：
- * font-size / line-height / text-align / text-indent / 左右 margin / color。
- * 不处理：@font-face、浮动、定位、分页、多栏、伪元素、媒体查询、CSS 变量。
+ * 覆盖影响「重排文本观感」的声明：字号 / 行高 / 对齐 / 缩进 / 页边距 / 颜色 /
+ * 字距 / 段距 / 字族 / 字重，以及完整版本新增的 @font-face 字体清单、column-count
+ * 多栏、page-break 分页规则。固定版式仍走整页渲染通道，不在此强转 CSS。
  * 解析结果映射为「单本排版覆盖」，用户仍可在阅读页任意改回。
  */
 data class EpubStyleHint(
@@ -22,12 +22,17 @@ data class EpubStyleHint(
     val letterSpacing: Float? = null,
     val paragraphSpacing: Float? = null,
     val fontFamily: String? = null,
-    val fontWeight: String? = null
+    val fontWeight: String? = null,
+    // 完整版本：@font-face / 多栏 / 分页规则
+    val embeddedFonts: List<String> = emptyList(),
+    val columns: Int? = null,
+    val pageBreakBefore: Boolean? = null
 ) {
     fun isEmpty() = fontSize == null && lineSpacing == null && firstLineIndent == null &&
         pageMargin == null && justify == null && colorHex == null &&
         letterSpacing == null && paragraphSpacing == null &&
-        fontFamily == null && fontWeight == null
+        fontFamily == null && fontWeight == null &&
+        embeddedFonts.isEmpty() && columns == null && pageBreakBefore == null
 
     fun toJson() = JSONObject().apply {
         if (fontSize != null) put("fontSize", fontSize.toDouble())
@@ -40,6 +45,10 @@ data class EpubStyleHint(
         if (paragraphSpacing != null) put("paragraphSpacing", paragraphSpacing.toDouble())
         if (fontFamily != null) put("fontFamily", fontFamily)
         if (fontWeight != null) put("fontWeight", fontWeight)
+        if (embeddedFonts.isNotEmpty()) put("embeddedFonts",
+            org.json.JSONArray(embeddedFonts))
+        if (columns != null) put("columns", columns)
+        if (pageBreakBefore != null) put("pageBreakBefore", pageBreakBefore)
     }
 
     companion object {
@@ -53,7 +62,12 @@ data class EpubStyleHint(
             if (o.has("letterSpacing")) o.optDouble("letterSpacing").toFloat() else null,
             if (o.has("paragraphSpacing")) o.optDouble("paragraphSpacing").toFloat() else null,
             if (o.has("fontFamily")) o.optString("fontFamily") else null,
-            if (o.has("fontWeight")) o.optString("fontWeight") else null
+            if (o.has("fontWeight")) o.optString("fontWeight") else null,
+            o.optJSONArray("embeddedFonts")?.let { a ->
+                (0 until a.length()).mapNotNull { a.optString(it).takeIf { x -> x.isNotBlank() } }
+            } ?: emptyList(),
+            if (o.has("columns")) o.optInt("columns") else null,
+            if (o.has("pageBreakBefore")) o.optBoolean("pageBreakBefore") else null
         )
 
         /** 把 CSS 提示叠加到全局默认配置，生成单本覆盖配置。 */
@@ -92,6 +106,19 @@ object EpubCss {
         var paragraphSpacing: Float? = null
         var fontFamily: String? = null
         var fontWeight: String? = null
+        val embedded = LinkedHashSet<String>()
+        var columns: Int? = null
+        var pageBreak: Boolean? = null
+
+        // @font-face：记录出版物自带字体名与文件，交给阅读页字体导入链路
+        Regex("@font-face\\s*\\{([\\s\\S]*?)\\}", RegexOption.IGNORE_CASE)
+            .findAll(cssText).forEach { m ->
+                val b = m.groupValues[1]
+                val fam = Regex("font-family\\s*:\\s*([^;]+)").find(b)?.groupValues?.get(1)
+                    ?.trim()?.trim('"', '\'') ?: return@forEach
+                val src = Regex("url\\(\\s*['\"]?([^'\")]+)").find(b)?.groupValues?.get(1)
+                embedded.add(if (src != null) "$fam|$src" else fam)
+            }
 
         cssText.replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
             .split('}').forEach { chunk ->
@@ -128,12 +155,20 @@ object EpubCss {
                         }
                         "font-family" -> fontFamily = v.split(',')[0].trim().trim('"', '\'')
                         "font-weight" -> fontWeight = v
+                        "column-count", "-webkit-column-count" ->
+                            columns = Regex("([0-9]+)").find(v)?.groupValues?.get(1)
+                                ?.toIntOrNull()?.coerceIn(1, 4) ?: columns
+                        "columns" -> columns = Regex("([0-9]+)").find(v)?.groupValues?.get(1)
+                            ?.toIntOrNull()?.coerceIn(1, 4) ?: columns
+                        "page-break-before", "break-before", "page-break-after" ->
+                            pageBreak = !v.contains("avoid", true)
                     }
                 }
             }
         return EpubStyleHint(
             fontSize, lineSpacing, indent, margin, justify, color,
-            letterSpacing, paragraphSpacing, fontFamily, fontWeight
+            letterSpacing, paragraphSpacing, fontFamily, fontWeight,
+            embedded.toList(), columns, pageBreak
         )
     }
 

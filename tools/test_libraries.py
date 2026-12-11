@@ -67,8 +67,9 @@ def main():
               "fun saveUrl(store: Store", 'private const val KEY = "opds.json"']:
         check(k in o, f"PublicCatalogs: {k}")
     check("装完不自动联网" in o or "默认空" in o, "装完不自动联网")
-    check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")),
-          "仍无 assets 目录，APK 不携带书籍正文或书源 JSON")
+    a = os.path.join(ROOT, "app", "src", "main", "assets")
+    check(os.path.exists(os.path.join(a, "default_sources.json")),
+          "内置订阅快照随包提供")
 
     print("D. OPDS 客户端：UA 下发与 &amp; 实体还原")
     for k in ["suspend fun fetch(", "userAgent: String = """,
@@ -121,10 +122,10 @@ def main():
 
     print("I. 版本、CI、文档与许可证")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
+    check('versionName = "5.0.0"' in g and "versionCode = 23" in g, "版本 5.0.0 / 23")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_libraries.py" in wf, "CI 跑全球书库专项回归")
-    check("tag_name: v4.9.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v5.0.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.8.0" in r and "为什么不链接全世界" in r,
           "README 直接回答用户问题并记录调研结论")
@@ -134,7 +135,7 @@ def main():
     check("全球公开目录" in lic and "不缓存" in lic,
           "许可证白名单说明只链接目录地址、不缓存正文")
     for f in ["tools/test_sources.py", "tools/test_home.py", "tools/test_deep.py"]:
-        check("4.9.0" in read(f), f"{f} 版本断言已同步")
+        check("5.0.0" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

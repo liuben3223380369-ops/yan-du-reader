@@ -93,6 +93,45 @@ fun InAppLibraryBrowserSheet(
         }
     }
 
+    /** 完整版本：目录页不再只存一页，发现同站章节 → 逐页取正文 → 合并成整本。 */
+    fun importWholeBook(html: String, name: String) {
+        val chapters = com.yuanbao.reader.source.ChapterMerge
+            .discover(html, address, 60)
+        if (chapters.size < 2) {
+            note = "当前页只发现 ${chapters.size} 个同站章节链接，请进入正文页用「存成书并阅读」"
+            return
+        }
+        busy = true
+        note = "发现 ${chapters.size} 个章节，正在逐页取正文…"
+        scope.launch {
+            val pages = withContext(Dispatchers.IO) {
+                chapters.mapNotNull { ch ->
+                    try {
+                        browserClient.newCall(Request.Builder().url(ch.url).build()).execute().use { r ->
+                            if (!r.isSuccessful) return@use null
+                            val body = r.body?.string()?.take(400_000) ?: return@use null
+                            val mainHtml = Regex(
+                                "<(article|main|div)[^>]*class=[\"'][^\"']*(content|chapter|text|article)[^\"']*[\"'][^>]*>([\\s\\S]*?)</\\1>",
+                                RegexOption.IGNORE_CASE
+                            ).find(body)?.groupValues?.get(3) ?: body
+                            val plain = Regex("<[^>]+>").replace(mainHtml, "")
+                                .replace("&nbsp;", " ").trim()
+                            if (plain.length < 30) null else ch.title to plain
+                        }
+                    } catch (e: Throwable) { null }
+                }
+            }
+            val merged = com.yuanbao.reader.source.ChapterMerge.merge(pages)
+            if (merged.length < 80) {
+                note = "章节正文取回不足（${merged.length} 字），可能需要先在页面里登录或有反爬"
+                busy = false
+            } else {
+                importText(merged, name)
+                busy = false
+            }
+        }
+    }
+
     fun importLink(url: String, name: String) {
         busy = true
         scope.launch {
@@ -227,6 +266,21 @@ fun InAppLibraryBrowserSheet(
                         } }
                     }
                 ) { Text("扫描电子书直链", fontSize = 11.sp) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        busy = true
+                        webRef?.evaluateJavascript(
+                            "(function(){return document.documentElement.outerHTML.slice(0,900000)})()"
+                        ) { raw -> main.post {
+                            busy = false
+                            importWholeBook(decodeJs(raw), pageTitle.ifBlank { catalog.name })
+                        } }
+                    }
+                ) { Text("整书化：抓同站章节并合并成一本", fontSize = 11.sp) }
             }
             if (links.isNotEmpty()) {
                 Column(Modifier.heightIn(max = 130.dp).verticalScroll(rememberScrollState())) {

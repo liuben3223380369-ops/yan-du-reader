@@ -520,7 +520,7 @@ fun SourceImportDialog(
             Column {
                 Text("导入书源", style = MaterialTheme.typography.titleLarge)
                 // v4.4：导入区必须有来源标识，不再是一块无说明的输入框
-                Text("当前已导入 ${state.sources.size} 个源 · 来源：用户主动粘贴 / 本地文件",
+                Text("当前共 ${state.sources.size} 个源 · 来源：内置订阅快照 / 用户粘贴 / 本地文件 / 网络链接",
                     fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
@@ -545,7 +545,7 @@ fun SourceImportDialog(
                         Text(
                             if (last != null)
                                 "上次：${last.source}｜格式 ${last.dialect}｜共 ${last.total} 条 / 映射 ${last.mapped} 条"
-                            else "尚无导入记录 · 应用不打包任何书源内容，订阅只在你点击后下载",
+                            else "尚无手动导入记录 · 内置订阅快照已随包提供，装完即可搜索",
                             fontSize = 10.sp, lineHeight = 15.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("当前书库：${state.sources.size} 个源（启用 ${
@@ -590,6 +590,30 @@ fun SourceImportDialog(
                             OutlinedButton(onClick = { text = PUBLIC_SUBSCRIPTION }) {
                                 Text("只填入地址", fontSize = 10.sp)
                             }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Card(Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f))) {
+                    Column(Modifier.padding(10.dp)) {
+                        val builtin = state.sources.count { it.id.startsWith("builtin-") }
+                        Text("内置订阅快照 · 已就绪 $builtin 个源 / 共 ${state.sources.size} 个",
+                            fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("随包提供、装完即可搜索；可重载恢复，或一键清空只留你自己导入的源。",
+                            fontSize = 9.sp, lineHeight = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(onClick = {
+                                val n = com.yuanbao.reader.source.DefaultSources.reload(ctx, state.store)
+                                state.refresh(); state.message = "已重载内置快照：$n 个源"
+                            }) { Text("重载内置", fontSize = 10.sp) }
+                            OutlinedButton(onClick = {
+                                val n = com.yuanbao.reader.source.DefaultSources.clear(state.store)
+                                state.refresh(); state.message = "已清空内置源：$n 个"
+                            }) { Text("清空内置", fontSize = 10.sp) }
                         }
                     }
                 }

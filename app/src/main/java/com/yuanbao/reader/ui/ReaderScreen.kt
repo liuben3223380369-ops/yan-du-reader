@@ -74,6 +74,8 @@ fun ReaderScreen(
     var cfg by remember(book.id) { mutableStateOf(state.store.readConfig(book.id)) }
     var chapterIndex by remember { mutableStateOf(state.store.progress(book.id).chapterIndex) }
     var pageIndex by remember { mutableStateOf(0) }
+    /** 跟读自动翻页：顶层共享的页文本快照，供听书面板回调按句定位页码。 */
+    var pageTexts by remember { mutableStateOf(emptyList<String>()) }
     var contentText by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
@@ -313,6 +315,7 @@ fun ReaderScreen(
                 LaunchedEffect(realPages) {
                     realPageCount = realPages.size.coerceAtLeast(1)
                     renderedChars = realPages.sumOf { it.chars }
+                    pageTexts = realPages.map { it.text }
                 }
 
                 Column(
@@ -553,7 +556,14 @@ fun ReaderScreen(
     }
 
     if (showListen) {
-        ListenSheet(state.store, book, chapterIndex, paragraphs) { showListen = false }
+        ListenSheet(state.store, book, chapterIndex, paragraphs,
+            onFollowSentence = { sentence ->
+                val key = sentence.take(14)
+                if (key.isNotBlank()) {
+                    val p = pageTexts.indexOfFirst { it.contains(key) }
+                    if (p >= 0) pageIndex = p
+                }
+            }) { showListen = false }
     }
     if (showCompanion) {
         CompanionSheet(state.store, book, chapterIndex, cleanText.take(9000)) { showCompanion = false }

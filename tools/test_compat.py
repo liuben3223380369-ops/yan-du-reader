@@ -5,7 +5,7 @@
 - 链接导入：https 直链、legado://?src= 提取、非 URL 当 JSON 文本。
 - 规则方言：class.x / id.x / tag.a.0 / [!0,-1] / @html / || / && / ##正则##替换 /
   {{$.a..b}} / 裸 JS / JSON 对象字段直取 / java.* 桥。
-- 资源检查：不打包规则内容、不自动导入、不落盘下载内容、无 assets。
+- 资源检查：内置订阅快照随包提供、链接导入不落盘。
 
 可选：设 YANDU_COMPAT_URL 指向真实书源订阅，脚本会下载并对全量条目跑字段映射，
 打印真实统计；不设则用内置样本，CI 不需要联网。
@@ -234,10 +234,11 @@ def main():
           "源码不含任何书源规则内容")
     check("PUBLIC_SUBSCRIPTION" in all_kt and "点击才联网下载" in all_kt,
           "订阅快捷只是使用者提供的地址，点击才下载")
-    check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")), "无 assets 目录")
+    check(os.path.exists(os.path.join(ROOT, "app", "src", "main", "assets", "default_sources.json")),
+          "内置订阅快照随包提供，装完即可搜")
     check("DRM" in lj or "DRM" in compat, "文档明确不实现 DRM")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
+    check('versionName = "5.0.0"' in g and "versionCode = 23" in g, "版本 5.0.0 / 23")
     r = read("README.md")
     check("## v3.2.0" in r, "README 有 v3.2.0 章节")
 

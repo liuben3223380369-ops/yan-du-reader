@@ -111,12 +111,12 @@ def main():
     check("state.store.saveSources" not in ls, "列表页不直接写持久化")
 
     print("E. 版本与全量回归接线")
-    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
+    check('versionName = "5.0.0"' in g and "versionCode = 23" in g, "版本 5.0.0 / 23")
     w = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_dynamic.py" in w, "CI 跑动态化回归")
-    check("tag_name: v4.9.0-" in w, "CI 发布 tag 已升级")
+    check("tag_name: v5.0.0-" in w, "CI 发布 tag 已升级")
     r = read("README.md")
-    check("## v4.8.0" in r and "当前版本 v4.9.0 / versionCode 22" in r,
+    check("## v4.8.0" in r and "当前版本 v5.0.0 / versionCode 23" in r,
           "README 记录本次重构")
 
     if fails:

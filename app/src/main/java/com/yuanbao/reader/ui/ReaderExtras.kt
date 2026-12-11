@@ -117,6 +117,7 @@ fun ListenSheet(
     book: Book,
     chapterIndex: Int,
     paragraphs: List<String>,
+    onFollowSentence: (String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val ctx = LocalContext.current
@@ -124,6 +125,7 @@ fun ListenSheet(
     val tts = remember { TtsController(ctx) }
     var st by remember { mutableStateOf(TtsState()) }
     var currentSentence by remember { mutableStateOf("") }
+    var followPage by remember { mutableStateOf(false) }
     val http = remember { store.raw("tts.json") }
     val endpoint = http.optString("endpoint")
     val apiKey = http.optString("apiKey")
@@ -133,7 +135,10 @@ fun ListenSheet(
 
     DisposableEffect(Unit) {
         tts.onState { st = it }
-        tts.onSentence { s, _, _ -> currentSentence = s }
+        tts.onSentence { s, _, _ ->
+            currentSentence = s
+            if (followPage) onFollowSentence(s)
+        }
         onDispose { tts.release(); try { player.release() } catch (e: Exception) { } }
     }
 
@@ -155,6 +160,8 @@ fun ListenSheet(
                     }
                 }) { Text(if (st.playing) "暂停" else "播放") }
                 Button(onClick = { tts.prev() }) { Text("上句") }
+                FilterChip(selected = followPage, onClick = { followPage = !followPage },
+                    label = { Text("跟读自动翻页", fontSize = 10.sp) })
                 Button(onClick = { tts.next() }) { Text("下句") }
                 TextButton(onClick = { tts.stop() }) { Text("停止") }
             }

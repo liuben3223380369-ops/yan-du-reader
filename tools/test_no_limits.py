@@ -67,15 +67,18 @@ def main():
               "TextMeasurer", "DomainCookieJar", "JsoupSelector",
               "TtsForegroundService", "SyncE2EE", "HuffCdic"]:
         check(k in s, f"能力仍在: {k}")
-    check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")),
-          "仍无 assets 目录")
+    a = os.path.join(ROOT, "app", "src", "main", "assets")
+    check(os.path.exists(os.path.join(a, "default_sources.json")),
+          "内置订阅快照随包提供")
+    check(not any(f.endswith((".txt", ".epub", ".pdf")) for f in os.listdir(a)),
+          "assets 不含书籍正文")
 
     print("E. 版本 / CI / 文档")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
+    check('versionName = "5.0.0"' in g and "versionCode = 23" in g, "版本 5.0.0 / 23")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_no_limits.py" in wf, "CI 跑本专项回归")
-    check("tag_name: v4.9.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v5.0.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.9.0" in r and "移除冗余限制声明" in r, "README 记录本轮变更")
     check("红色合规免责" not in r and "7 条免责" not in r,

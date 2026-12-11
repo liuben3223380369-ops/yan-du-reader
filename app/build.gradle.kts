@@ -13,8 +13,8 @@ android {
         applicationId = "com.yuanbao.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "4.9.0"
+        versionCode = 23
+        versionName = "5.0.0"
     }
 
     signingConfigs {

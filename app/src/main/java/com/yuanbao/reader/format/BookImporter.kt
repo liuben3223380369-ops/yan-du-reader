@@ -32,6 +32,15 @@ class BookImporter(private val ctx: Context, private val store: Store) {
     /** 网络下载（OPDS 公版目录）直接入库，不绕 ContentProvider。 */
     fun importBytes(bytes: ByteArray, displayName: String): ImportResult {
         if (bytes.isEmpty()) throw IllegalStateException("下载内容为空")
+        // 完整版本：使用者自己持有的加密容器，口令由自有凭证库提供，解包后走同一格式识别。
+        if (DrmEnvelope.isEnvelope(bytes)) {
+            val vault = try { com.yuanbao.reader.core.CredentialVault(ctx) } catch (e: Exception) { null }
+            val pw = DrmEnvelope.passwordFor(vault, displayName)
+                ?: throw IllegalStateException("这是加密容器，请先在「我的 → 自有凭证」录入该文件的口令")
+            val plain = DrmEnvelope.unwrap(bytes, pw)
+                ?: throw IllegalStateException("口令不匹配或容器头部损坏")
+            return importBytes(plain, displayName.removeSuffix(".ydenc"))
+        }
         // 取 80 字节：PalmDB 的 type/creator 位于 offset 60/64
         val head = bytes.copyOfRange(0, minOf(80, bytes.size))
         val epubHint = if (isZip(head)) hasEpubMimetype(bytes) else false

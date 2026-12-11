@@ -45,8 +45,9 @@ def main():
         check(k in f, f"PublicTextFetcher: {k}")
     check("只在你点击后取回" in f, "源码写明正文只在用户点击后取回")
     check("古籍分卷" in f, "如实标注分卷站点可能只返回目录/首卷")
-    check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")),
-          "仍无 assets 目录，APK 不携带任何书籍正文")
+    a = os.path.join(ROOT, "app", "src", "main", "assets")
+    check(not any(f.endswith((".txt", ".epub", ".pdf")) for f in os.listdir(a))
+          if os.path.isdir(a) else True, "assets 不含任何书籍正文")
 
     print("B. 详情 sheet：主按钮改为 APP 内阅读并直接打开阅读器")
     sh = src("ui/components/PublicBookSheet.kt")
@@ -81,10 +82,10 @@ def main():
 
     print("E. 版本、CI、文档、合规")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
+    check('versionName = "5.0.0"' in g and "versionCode = 23" in g, "版本 5.0.0 / 23")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_inapp.py" in wf, "CI 跑闭环专项回归")
-    check("tag_name: v4.9.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v5.0.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.8.0" in r and "意义" in r, "README 正面回答产品质问")
     lic = read("LICENSES.md")
@@ -92,7 +93,7 @@ def main():
     for t in ["test_sources.py", "test_compat.py", "test_full.py", "test_ux.py",
               "test_dynamic.py", "test_search.py", "test_browser.py",
               "test_deep.py", "test_home.py"]:
-        check("4.9.0" in read("tools/" + t), f"tools/{t} 版本断言已同步")
+        check("5.0.0" in read("tools/" + t), f"tools/{t} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

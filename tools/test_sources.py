@@ -106,8 +106,9 @@ def main():
           "订阅快捷只是使用者提供的地址，点击才下载")
     check('listOf("http' not in all_kt and 'arrayOf("http' not in all_kt,
           "源码不含硬编码书源站点清单")
-    check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")),
-          "无 assets 目录，APK 不携带书籍正文")
+    a = os.path.join(ROOT, "app", "src", "main", "assets")
+    check(os.path.exists(os.path.join(a, "default_sources.json")),
+          "内置订阅快照随包提供，装完即可搜")
     check("importBytes" in src("format/BookImporter.kt"), "网络下载可走同一导入链路")
     ui = src("ui/feature/discover/SourceTools.kt")
     check("SourceProbeSheet" in ui and "PublicLibrarySheet" in ui, "两个工具页存在")
@@ -116,7 +117,7 @@ def main():
 
     print("F. 版本与文档口径")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
+    check('versionName = "5.0.0"' in g and "versionCode = 23" in g, "版本 5.0.0 / 23")
     r = read("README.md")
     check("## v3.1.0" in r, "README 有 v3.1.0 章节")
     check("侵犯著作权罪" in r or "获刑" in r, "README 如实写明判例风险")

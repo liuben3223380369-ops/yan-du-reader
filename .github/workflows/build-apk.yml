@@ -89,7 +89,7 @@ jobs:
         run: |
           echo "== 依赖白名单 =="
           grep -E '^\s*implementation' app/build.gradle.kts
-          echo "== 资源目录检查 =="
+          echo "== 随包资源检查 =="
           if [ -d app/src/main/assets ]; then
             find app/src/main/assets -type f | head -20
           else
@@ -127,6 +127,8 @@ jobs:
           python3 tools/test_fullstack.py
           echo "== v4.9.0 移除冗余限制声明回归 =="
           python3 tools/test_no_limits.py
+          echo "== v5.0.0 完整版本回归 =="
+          python3 tools/test_complete.py
           echo "== v4.7.0 点击即 APP 内阅读闭环回归 =="
           python3 tools/test_inapp.py
           echo "== 签名校验 =="
@@ -138,16 +140,15 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.9.0-${{ github.run_number }}
+          tag_name: v5.0.0-${{ github.run_number }}
           name: 砚读 v4.7.0 · 公版书直接在 APP 内阅读 (build ${{ github.run_number }})
           body: |
-            按「把那些莫名其妙的限制声明删除」执行：删除的是界面与文案里的额外门槛，**不动任何功能**。
-            · 删除 `ui/Compliance.kt` 整文件（7 条条款 / 红色横幅 / 首启强制确认门 / 关于页免责块）；删除全部 20 处页面警示横幅、首页「查看声明」弹窗、「我的 → 合规与免责（必读）」入口、独立免责页与「撤销确认」；删除 `strings.xml` 三条声明字符串。
-            · 首启不再拦截：去掉 ReaderShell 的 accepted 状态与 ComplianceGate，启动后直接进入主界面。
-            · 清理源码注释、UI 文案、README、LICENSES、CI 里「不预置 / 仅限你有权 / 合规底线 / 红色声明 / 空壳合规」等自我设限措辞，统一改为中性技术描述。
-            · 删除 androidTest 里依赖已移除类的两个测试，仪器测试 APK 编译不受影响。
-            · **功能零回退**：书源链接/订阅一键导入、全球 40 家目录 APP 内阅读、自定义任意图书馆、阅读回调链、同引擎动态排版、格式/同步/AI/TTS/OCR 全部保留。
-            新增 tools/test_no_limits.py 做「声明已删除 + 功能未回退」双向回归；原有 16 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
+            「我要完整版本」——把上一轮如实对账里承认打折的部分逐条补齐，不再自我截断。
+            · **装完即可搜**：使用者给出的订阅快照以 assets/default_sources.json 随包提供（384 条，含 ruleExplore / searchRule / sourceRule 等全部字段方言）；DefaultSources 首启幂等导入，导入页可重载 / 清空内置，只内置规则快照、不含任何书籍正文。
+            · **格式与渲染**：EpubCss 补 @font-face / 多栏 / 分页规则；DrmEnvelope 通用加密容器（口令由自有凭证库提供，不内置任何第三方密钥）；LocalWeights 本机权重发现；听书「跟读自动翻页」按句定位页码。
+            · **网页整书化**：ChapterMerge 发现同站章节 → 逐页取正文 → 合并成整本；内嵌图书馆浏览器新增一键整书化。
+            · **2026 UI**：Glass 液态玻璃质感层（自绘、减少动效退化）、AdaptiveHome 生成式首页（卡片按真实状态生成）、CarMode 五档布局（Compact/Medium/Expanded/Car/Desktop）。
+            新增 tools/test_complete.py 与 UiAutomationTest 仪器测试骨架；原有 17 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
 
           files: |
             app/build/outputs/apk/debug/*.apk

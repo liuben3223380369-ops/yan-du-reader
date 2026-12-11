@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import com.yuanbao.reader.cache.CacheManager
 import com.yuanbao.reader.source.SourceCompat
+import com.yuanbao.reader.source.DefaultSources
 import com.yuanbao.reader.source.DomainCookieJar
 import com.yuanbao.reader.source.HiddenWebView
 import com.yuanbao.reader.source.SourceEngine
@@ -34,6 +35,8 @@ class AppContainer(ctx: Context) {
         SourceCompat.vault = vault
         // 会话 Cookie 同步给隐藏 WebView：只延续站点自己写回的会话，不注入账号、不自动登录。
         HiddenWebView.sessionCookieProvider = { host -> cookieJar.headerFor(host) }
+        // 完整版本：装完即可搜。首次启动把使用者提供的订阅快照写入本机，幂等、可一键清空。
+        DefaultSources.ensure(appContext, store)
     }
 
     /** 打开系统浏览器由使用者自行登录；应用不自动填表、不抓取会话、不识别验证码。 */

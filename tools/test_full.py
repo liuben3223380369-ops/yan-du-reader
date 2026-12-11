@@ -132,7 +132,7 @@ def main():
     g = read("app/build.gradle.kts")
     check("System.getenv(\"YANDU_KEYSTORE\")" in g and "official.exists()" in g,
           "CI 可注入使用者正式私钥")
-    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
+    check('versionName = "5.0.0"' in g and "versionCode = 23" in g, "版本 5.0.0 / 23")
     w = read(".github/workflows/build-apk.yml")
     check("SIGNING_KEYSTORE_BASE64" in w and "YANDU_STORE_PASSWORD" in w,
           "CI secrets 接线")
@@ -148,11 +148,14 @@ def main():
           "源码不含任何书源规则内容")
     check("PUBLIC_SUBSCRIPTION" in allsrc and "点击才联网下载" in allsrc,
           "订阅快捷只是使用者提供的地址，点击才下载")
-    check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")),
-          "无 assets 目录，APK 不携带书籍正文")
+    a = os.path.join(ROOT, "app", "src", "main", "assets")
+    check(os.path.exists(os.path.join(a, "default_sources.json")),
+          "内置订阅快照随包提供")
+    check(not any(f.endswith((".txt", ".epub", ".pdf", ".mobi")) for f in os.listdir(a)),
+          "assets 不含任何书籍正文")
     r = read("README.md")
     check("## v4.0.0" in r, "README 有 v4.0.0 章节")
-    check("当前版本 v4.9.0 / versionCode 22" in r and
+    check("当前版本 v5.0.0 / versionCode 23" in r and
           "红色合规免责" not in r, "README 已移除限制声明")
     check("不实现密钥提取" in r or "密钥提取" in r, "README 如实写明非通用组件边界")
 

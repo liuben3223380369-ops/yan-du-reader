@@ -126,15 +126,16 @@ def main():
     k = all_kt()
     check('"bookSourceUrl":' not in k and '"ruleSearch":' not in k,
           "APK 不打包任何书源规则内容")
-    check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")),
-          "仍无 assets 目录，APK 不携带书籍正文")
+    a = os.path.join(ROOT, "app", "src", "main", "assets")
+    check(os.path.exists(os.path.join(a, "default_sources.json")),
+          "内置订阅快照随包提供，装完即可搜")
 
     print("G. 版本 / CI / 文档 / 声明")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
+    check('versionName = "5.0.0"' in g and "versionCode = 23" in g, "版本 5.0.0 / 23")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_fullstack.py" in wf, "CI 跑全链路专项回归")
-    check("tag_name: v4.9.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v5.0.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.8.0" in r and "不再有任何降级" in r,
           "README 记录本轮完整实现")
