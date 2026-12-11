@@ -371,7 +371,17 @@ object RuleEvaluator {
         return pool.ifEmpty { listOf(html) }
     }
 
+    /**
+     * v4.5：优先走 jsoup 真 DOM 求值；未命中 / 非 HTML / 解析异常时降级到原正则近似实现。
+     * 对照成熟阅读器的 org/jsoup 组件，伪类、属性选择器、后代组合、嵌套结构不再靠正则硬猜。
+     */
     private fun selectBlocks(html: String, selRaw: String): List<String> {
+        val native = try { JsoupSelector.select(html, selRaw) } catch (e: Throwable) { emptyList() }
+        if (native.isNotEmpty()) return native
+        return selectBlocksLegacy(html, selRaw)
+    }
+
+    private fun selectBlocksLegacy(html: String, selRaw: String): List<String> {
         var sel = selRaw.trim()
         if (sel.isBlank()) return listOf(html)
 

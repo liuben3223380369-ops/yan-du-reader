@@ -22,6 +22,7 @@ data class ImportReport(
     val dialect: String = "",
     val source: String = "",
     val notes: List<String> = emptyList(),
+    val compat: CompatStats? = null,
     val error: String? = null
 ) {
     val ok: Boolean get() = error == null && mapped > 0
@@ -35,6 +36,7 @@ data class ImportReport(
         append("格式：$dialect\n")
         append("共 $total 条 · 成功映射 $mapped 条 · 无有效规则 $skipped 条\n")
         append("含 JS 脚本 $withJs 条 · 含 java.* 调用 $withJava 条 · 需登录态 $needsLogin 条")
+        compat?.let { append("\n").append(it.summary()) }
         if (notes.isNotEmpty()) {
             append("\n\n降级说明：")
             notes.forEach { append("\n· $it") }
@@ -237,7 +239,8 @@ object SourceCompat {
         return out to ImportReport(
             total = arr.length(), mapped = mapped, withJs = withJs, withJava = withJava,
             needsLogin = needsLogin, skipped = arr.length() - mapped,
-            dialect = dialect, source = sourceLabel, notes = notes
+            dialect = dialect, source = sourceLabel, notes = notes,
+            compat = RuleCompatAudit.audit(out)
         )
     }
 }

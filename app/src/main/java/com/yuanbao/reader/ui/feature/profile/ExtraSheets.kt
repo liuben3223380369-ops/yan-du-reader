@@ -91,7 +91,31 @@ fun CredentialsSheet(state: ReaderState, onDismiss: () -> Unit) {
     SheetFrame("自有凭证 / Cookie", onDismiss) {
         NoteCard("只保存你手动录入、且你有权使用的登录态：自建服务、机构 OPDS、" +
             "已订阅账号等。按域名隔离，Android Keystore AES-GCM 加密落盘。" +
-            "应用不生成、不猜测、不自动抓取 Cookie。")
+            "应用不生成、不猜测、不自动抓取 Cookie，不自动登录、不识别验证码。")
+        val jar = state.engine.cookieJarRef
+        val sessionHosts = remember(tick) { jar?.hosts() ?: emptyList() }
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+        ) {
+            Column(Modifier.padding(10.dp)) {
+                Text("站点会话 Cookie", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("仅保存站点响应写回的 Set-Cookie，按域名隔离，过期即弃；" +
+                    "不是账号，也不替代你手动录入的凭证。当前 ${sessionHosts.size} 个域。",
+                    fontSize = 10.sp, lineHeight = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (sessionHosts.isNotEmpty()) {
+                    Text(sessionHosts.take(6).joinToString(" · "), fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { jar?.clear(); tick++ }) {
+                    Text("清除全部会话 Cookie", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         LabelField("域名 / 地址", host, { host = it })
         LabelField("Cookie（可选）", cookie, { cookie = it }, single = false)
         LabelField("额外请求头 JSON 或 K: V 行（可选）", header, { header = it }, single = false)

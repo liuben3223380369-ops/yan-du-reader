@@ -26,6 +26,8 @@ class Store(private val ctx: Context) {
 
     /** key = "$profileId/$name"，value = 已序列化的 JSON 文本。 */
     private val snapshot = HashMap<String, String>()
+    /** v4.5：书源 id 内存索引，换源 / 体检 / 诊断不再每次线性扫 300+ 源。 */
+    private val sourceIndex = HashMap<String, BookSource>()
 
     private fun profileDir(id: String) = File(base, id).apply { mkdirs() }
     private fun key(name: String) = "$profileId/$name"
@@ -99,7 +101,18 @@ class Store(private val ctx: Context) {
     fun saveBooks(v: List<Book>) = putAll("books.json", v) { it.toJson() }
 
     fun sources(): MutableList<BookSource> = arr("sources.json").map { BookSource.from(it) }.toMutableList()
-    fun saveSources(v: List<BookSource>) = putAll("sources.json", v) { it.toJson() }
+    fun saveSources(v: List<BookSource>) {
+        putAll("sources.json", v) { it.toJson() }
+        synchronized(lock) {
+            sourceIndex.clear()
+            v.forEach { sourceIndex[it.id] = it }
+        }
+    }
+    fun sourceById(id: String): BookSource? = synchronized(lock) {
+        sourceIndex[id] ?: arr("sources.json").map { BookSource.from(it) }
+            .firstOrNull { it.id == id }?.also { sourceIndex[it.id] = it }
+    }
+    fun clearSourceIndex() = synchronized(lock) { sourceIndex.clear() }
 
     fun rules(): MutableList<ReplaceRule> = arr("rules.json").map { ReplaceRule.from(it) }.toMutableList()
     fun saveRules(v: List<ReplaceRule>) = putAll("rules.json", v) { it.toJson() }

@@ -275,22 +275,49 @@ fun DiscoverScreen(state: ReaderState, scope: kotlinx.coroutines.CoroutineScope)
                     }
                 }
             }
+            if (searching && state.hits.isEmpty()) {
+                items(3, key = { "skeleton-$it" }) { SearchSkeletonCard() }
+            }
             items(state.hits, key = { it.key }) { hit ->
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable {
                         state.addBook(hit.book)
                         scope.launch { state.engine.toc(hit.book) }
                     },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                 ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(hit.book.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${hit.book.author.ifBlank { "佚名" }} · 来自 ${hit.sourceName} · ${hit.costMs}ms",
-                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (hit.book.intro.isNotBlank()) {
-                            Text(hit.book.intro, fontSize = 11.sp, maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                    Row(Modifier.padding(10.dp)) {
+                        CoverImage(hit.book.cover, hit.book.name)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(hit.book.name, fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f))
+                                Spacer(Modifier.width(6.dp))
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(4.dp)
+                                ) {
+                                    Text(hit.sourceName.take(6), fontSize = 9.sp,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text("${hit.book.author.ifBlank { "佚名" }} · ${hit.costMs}ms" +
+                                if (hit.book.group.isNotBlank()) " · ${hit.book.group}" else "",
+                                fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (hit.book.intro.isNotBlank()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(hit.book.intro.trim(), fontSize = 11.sp,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    lineHeight = 15.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }

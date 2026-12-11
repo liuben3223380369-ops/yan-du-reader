@@ -68,7 +68,7 @@ private data class SourceStat(
 /** 书源编排层：窗口化流式搜索 → 详情 → 目录 → 正文 → 换源保进度。 */
 class SourceEngine(
     private val store: Store,
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private var client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)
@@ -89,8 +89,16 @@ class SourceEngine(
 
     fun diagnostics(): List<DiagRow> = lastDiag
 
+    /** v4.5：按域会话 Cookie 由 AppContainer 注入；不注入时保持 OkHttp 默认 NO_COOKIES。 */
+    var cookieJarRef: DomainCookieJar? = null
+        private set
+    fun attachCookieJar(jar: okhttp3.CookieJar) {
+        client = client.newBuilder().cookieJar(jar).build()
+        if (jar is DomainCookieJar) cookieJarRef = jar
+    }
+
     private fun headers(source: BookSource): MutableMap<String, String> {
-        val m = linkedMapOf<String, String>("User-Agent" to "YanDu/4.3 (Android)")
+        val m = linkedMapOf<String, String>("User-Agent" to "YanDu/4.5 (Android)")
         try {
             val o = JSONObject(source.headersJson.ifBlank { "{}" })
             o.keys().forEach { k -> m[k] = o.optString(k) }

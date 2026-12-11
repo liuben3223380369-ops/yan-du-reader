@@ -13,8 +13,8 @@ android {
         applicationId = "com.yuanbao.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "4.4.0"
+        versionCode = 18
+        versionName = "4.5.0"
     }
 
     signingConfigs {
@@ -87,6 +87,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // 完整 JS 沙箱：纯 Java、无 native，MPL-2.0（仅依赖调用，不修改其源码）
     implementation("org.mozilla:rhino:1.7.14")
+    // v4.5：真 DOM 选择器底座（MIT，纯 Java）。替换正则级 CSS 近似实现，失败自动降级。
+    implementation("org.jsoup:jsoup:1.17.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
     // Android 仪器测试（CI 编译验证，真机执行需 Firebase Test Lab 或本地设备）
     testImplementation("junit:junit:4.13.2")

@@ -117,6 +117,8 @@ jobs:
           python3 tools/test_search.py
           echo "== v4.4.0 隐藏浏览器/规则异常归类/命名消歧回归 =="
           python3 tools/test_browser.py
+          echo "== v4.5.0 深度完善（DOM 底座/会话 Cookie/导入预检/渲染稳定性）回归 =="
+          python3 tools/test_deep.py
           echo "== 签名校验 =="
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null || \
@@ -126,17 +128,18 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.4.0-${{ github.run_number }}
-          name: 砚读 v4.4.0 · 隐藏浏览器渲染与诊断消歧 (build ${{ github.run_number }})
+          tag_name: v4.5.0-${{ github.run_number }}
+          name: 砚读 v4.5.0 · 对照成熟实现补齐技术底座 (build ${{ github.run_number }})
           body: |
-            用户拿「万千书屋」同关键词能出结果的截图对照，问「同一个书源别的阅读器能搜到、本项目不行，是不是没有内置隐藏浏览器嫁接搜索结果」，并指出导入区没有标识、诊断/体检容易混淆。
-            先正面回答：缺渲染通道只解释一部分源，解释不了截图里的失败。诊断里「全免小说」是 `Syntax error in regexp pattern near index 12` —— 本地正则异常被 v4.3 误归类成「请求失败 22」；「速读谷子 / 玩文学网」是「URL 构造失败：」后面空白，连 URL 都没打印。这两类都是本地 bug，跟浏览器无关。但用户方向本身是对的：Legado `AnalyzeUrl` 的 `webView:true` → `BackstageWebView`、hehecat 的 `solve_cf_challenge` 都是渲染后取 DOM 的通道，JS 动态页纯 OkHttp 拿到的就是空壳。
-            · 【新增隐藏浏览器】`HiddenWebView.kt`：主线程创建 WebView、启用 JS/DOMStorage、禁图片、onPageFinished 后延时取 `document.documentElement.outerHTML`，suspendCancellableCoroutine + 15s 兜底 + 取完销毁；不注入账号/Cookie、不自动填表、不识别验证码、不绕过登录、不持久化页面。触发条件中性：`url,{...,"webView":true}` 声明，或 HTTP 结果疑似 JS 空壳（通用特征：过短 / 无链接 / 启用 JS 提示 / challenge 提示）自动回退一次。搜索设置里可开关。
-            · 【规则异常不再误标】动态正则统一走 `safeRegex()` 降级为「跳过该步保留原文」；净化规则与闭合标签正则同样兜底；单源搜索把「规则求值」单独 try/catch 成 `RULE_ERR`，外层 catch 再按异常特征二次归类。诊断里明确标「规则错误（非网络）」。
-            · 【URL 诊断可定位】构造失败现在打印「结果｜模板｜base」，不再是一行空白。
-            · 【消歧与标识】「诊断」→ 搜索诊断（本次搜索逐源记录），「体检」→ 书源体检（连通/目录/正文四级探测），两个面板互相写明差别；导入弹窗加「来源标识」卡片（上次来源/格式/条数、当前书库与启用数）、输入框加 label、三种输入分列说明。
-            保留 v4.3 的 AnalyzeUrl/窗口调度/流式追加、v4.2 动态化健壮性、v4.1 滚动与一键删失效、v4.0 全量能力与 7 条免责。应用不预置任何书源、订阅地址、书籍正文、账号凭证或模型权重，一切只能用于你有权访问的内容。
-            新增 tools/test_browser.py；原有 10 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
+            对 82.68MB 安装包做结构层观察（ZIP 条目 / native 库名 / assets 清单 / DEX 包名计数，未反编译、未还原逻辑、未导出规则内容）后，逐项补齐可中性实现的技术差距。对照结论：成熟阅读器是 11 DEX / 69MB、真 Jsoup DOM + 全量 Rhino、Cronet/X5 双内核、CookieJar、Room、1.5MB 预置规则集；砚读是单 DEX / 7MB、正则级 CSS 近似、单个 WebView、无会话容器、0 预置源。
+            · 【真 DOM 选择器】引入 jsoup 1.17.2 (MIT)，新增 `JsoupSelector`：把 legado 简写（class./id./tag./尾部索引/[!0,-1] 排除/[attr=v]）翻译成标准 CSS 后做 DOM 求值，伪类、属性选择器、后代组合、嵌套结构不再靠正则硬猜；`selectBlocks()` 优先 DOM，失败自动降级原实现。proguard 与 LICENSES 同步。
+            · 【按域会话 Cookie】新增 `DomainCookieJar`（OkHttp CookieJar），只保存站点响应写回的 Set-Cookie，按 host 隔离、补写 Max-Age 正确恢复过期、不预置账号；AppContainer 注入引擎并与隐藏 WebView 共享同一会话；「自有凭证」页可见域清单并一键清除。免责文案同步改为「会话 Cookie 只来自站点响应写回，可一键清除；不自动登录、不填表、不绕过登录」。
+            · 【导入时兼容预检】`RuleCompatAudit` 按规则文本静态分级（可直解 / 脚本桥 / 登录态或特殊运行时 / 无有效规则），写进导入报告，导入那一刻就告诉使用者这批量能跑多少条，不再等搜完 0 命中才看诊断。
+            · 【渲染稳定性】HiddenWebView 加 Semaphore(2) 并发上限、活跃计数、会话同步（CookieManager.setCookie + flush），避免 300+ 源同时判成空壳时实例爆炸。
+            · 【卡片密度】搜索结果改为封面异步加载（OkHttp + Bitmap，2MB 上限）+ 书名/作者/来源角标/耗时/简介两行；等待期用与结果同尺寸的骨架卡逐张替换，不白屏、不预铺空壳。
+            · 【存储索引】Store 加书源 id 内存索引与 `sourceById`，换源 / 体检 / 诊断不再线性扫 300+ 源。
+            保留 v4.4 隐藏浏览器与诊断消歧、v4.3 搜索链路、v4.2 动态化、v4.0 全量能力与 7 条免责。仍不预置任何书源、订阅地址、书籍正文、账号凭证或模型权重，一切只能用于你有权访问的内容。
+            新增 tools/test_deep.py；原有 11 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
 
           files: |
             app/build/outputs/apk/debug/*.apk

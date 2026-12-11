@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import com.yuanbao.reader.cache.CacheManager
 import com.yuanbao.reader.source.SourceCompat
+import com.yuanbao.reader.source.DomainCookieJar
+import com.yuanbao.reader.source.HiddenWebView
 import com.yuanbao.reader.source.SourceEngine
 import com.yuanbao.reader.store.Store
 
@@ -18,15 +20,20 @@ class AppContainer(ctx: Context) {
     val appContext: Context = ctx.applicationContext
     val store = Store(appContext)
     val vault = CredentialVault(appContext)
+    /** v4.5：站点响应写回的会话 Cookie，按域隔离，可一键清除；不预置任何账号。 */
+    val cookieJar = DomainCookieJar(store)
     val engine = SourceEngine(store).also {
         it.vault = vault
         it.appContext = appContext   // 隐藏 WebView 渲染通道
+        it.attachCookieJar(cookieJar)
     }
     val cache = CacheManager(appContext)
     val dispatchers = AppDispatchers()
 
     init {
         SourceCompat.vault = vault
+        // 会话 Cookie 同步给隐藏 WebView：只延续站点自己写回的会话，不注入账号、不自动登录。
+        HiddenWebView.sessionCookieProvider = { host -> cookieJar.headerFor(host) }
     }
 
     /** 打开系统浏览器由使用者自行登录；应用不自动填表、不抓取会话、不识别验证码。 */

@@ -7,6 +7,8 @@ import android.os.Looper
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.json.JSONObject
 import kotlin.coroutines.resume
 
@@ -29,6 +31,17 @@ object HiddenWebView {
 
     @Volatile var appContext: Context? = null
 
+    /** v4.5：并发上限，避免 300+ 源同时判成空壳时创建大量 WebView 实例。 */
+    private val permits = Semaphore(2)
+    @Volatile var activeCount = 0
+        private set
+
+    /**
+     * 站点响应写回的会话 Cookie（按域）。由 AppContainer 注入；为空时不写任何 Cookie。
+     * 只延续会话，不注入账号、不自动填表、不识别验证码、不绕过登录。
+     */
+    @Volatile var sessionCookieProvider: ((String) -> String)? = null
+
     /** 是否可用（无 Context 或 WebView 不可创建时降级为纯 HTTP）。 */
     fun available(): Boolean = appContext != null
 
@@ -39,6 +52,12 @@ object HiddenWebView {
      */
     @SuppressLint("SetJavaScriptEnabled")
     suspend fun render(
+        url: String,
+        userAgent: String? = null,
+        settleMs: Long = 900L
+    ): String = permits.withPermit { renderInner(url, userAgent, settleMs) }
+
+    private suspend fun renderInner(
         url: String,
         userAgent: String? = null,
         settleMs: Long = 900L
@@ -57,6 +76,7 @@ object HiddenWebView {
                 if (finished) return
                 finished = true
                 try { view?.stopLoading(); view?.destroy() } catch (e: Throwable) { }
+                if (activeCount > 0) activeCount--
                 if (cont.isActive) cont.resume(value)
             }
             try {
@@ -88,6 +108,16 @@ object HiddenWebView {
                         // 子资源失败不视为整页失败；主文档失败时 onPageFinished 仍会回来
                     }
                 }
+                try {
+                    val host = android.net.Uri.parse(url).host ?: ""
+                    val cookies = sessionCookieProvider?.invoke(host) ?: ""
+                    if (host.isNotBlank() && cookies.isNotBlank()) {
+                        val cm = android.webkit.CookieManager.getInstance()
+                        cm.setCookie(url, cookies)
+                        cm.flush()
+                    }
+                } catch (e: Throwable) { }
+                activeCount++
                 v.loadUrl(url)
                 // 兜底：即使 onPageFinished 不回来也不能永久挂住
                 main.postDelayed({ finish("") }, 15_000L)

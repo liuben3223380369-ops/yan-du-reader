@@ -17,6 +17,10 @@
 -dontwarn org.conscrypt.**
 -keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase
 
+# ---- jsoup DOM 选择器（v4.5，按类名反射加载解析器）----
+-keep class org.jsoup.** { *; }
+-dontwarn org.jsoup.**
+
 # ---- 数据模型：JSONObject 按字段名读写，不做混淆 ----
 -keep class com.yuanbao.reader.model.** { *; }
 -keepclassmembers class com.yuanbao.reader.model.** { *; }
