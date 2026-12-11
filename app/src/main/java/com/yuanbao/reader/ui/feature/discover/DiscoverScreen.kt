@@ -2,7 +2,6 @@
 
 package com.yuanbao.reader.ui
 
-import com.yuanbao.reader.ui.state.SearchHit
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
