@@ -138,11 +138,13 @@ class LegadoJava(
     } catch (e: Exception) { "" }
 
     private fun timeFormat(v: String, fmt: String?): String = try {
-        val n = v.trim().toDoubleOrNull() ?: return v
-        // legado 规则里毫秒与秒都出现过，按量级判断
-        val ms = if (n < 1e11) (n * 1000).toLong() else n.toLong()
-        SimpleDateFormat(fmt?.ifBlank { "yyyy-MM-dd" } ?: "yyyy-MM-dd", Locale.getDefault())
-            .format(Date(ms))
+        val n = v.trim().toDoubleOrNull()
+        if (n == null) v else {
+            // legado 规则里毫秒与秒都出现过，按量级判断
+            val ms = if (n < 1e11) (n * 1000).toLong() else n.toLong()
+            SimpleDateFormat(fmt?.ifBlank { "yyyy-MM-dd" } ?: "yyyy-MM-dd", Locale.getDefault())
+                .format(Date(ms))
+        }
     } catch (e: Exception) { v }
 
     private val cnDigit = mapOf(
