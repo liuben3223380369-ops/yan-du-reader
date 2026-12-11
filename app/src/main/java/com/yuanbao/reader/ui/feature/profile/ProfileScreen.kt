@@ -76,7 +76,6 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item { ProfileHeaderCard(ctx, state, tick) { tick++ } }
-        item { ComplianceBanner(compact = true) }
 
         item {
             CategoryCard("阅读外观", "改动即时生效，写入全局默认配置") {
@@ -93,7 +92,7 @@ fun ProfileScreen(
         }
 
         item {
-            CategoryCard("内容与书源", "应用不预置任何书籍与书源") {
+            CategoryCard("内容与书源", "书籍与书源由使用者自行配置") {
                 ProfileRow("导入本地书籍", "TXT / EPUB / PDF / CBZ", RowTail.Chevron) {
                     importBook.launch(arrayOf("text/plain", "application/epub+zip", "*/*"))
                 }
@@ -168,17 +167,13 @@ fun ProfileScreen(
         item {
             CategoryCard("关于与诊断", "开发态信息统一收口，不再出现在主界面") {
                 ProfileRow("版本", "砚读 ${com.yuanbao.reader.BuildConfig.VERSION_NAME}", RowTail.Summary)
-                ProfileRow("⚠ 合规与免责（必读）", "仅限你有权使用的内容 · 红色声明",
-                    RowTail.Chevron) {
-                    page = null; toolSheet = "disclaimer"
-                }
                 ProfileRow("主题色板", "自定义配色导入 / 导出", RowTail.Chevron) {
                     page = null; toolSheet = "themeio"
                 }
                 ProfileRow("排版守恒诊断", "TextMeasurer 同引擎 · 严格连续切片", RowTail.Chevron) {
                     page = ProfilePage.About
                 }
-                ProfileRow("合规与许可证", "空壳 · 不预置内容 · 自由字体", RowTail.Chevron) {
+                ProfileRow("开源许可证", "本地优先 · 自由字体", RowTail.Chevron) {
                     page = ProfilePage.About
                 }
             }
@@ -196,7 +191,7 @@ fun ProfileScreen(
         "localmodel" -> LocalModelSheet(state, onDismiss = { toolSheet = null })
         "market" -> MarketSheet(state, onDismiss = { toolSheet = null })
         "themeio" -> ThemeIoSheet(state, onAppearanceChanged, onDismiss = { toolSheet = null })
-        "disclaimer" -> DisclaimerSheet(state, onDismiss = { toolSheet = null })
+
     }
 
     val current = page
@@ -321,7 +316,7 @@ private fun FontSection(ctx: Context, state: ReaderState) {
         SettingRow("导入 TTF / OTF", false) {
             pick.launch(arrayOf("font/ttf", "font/otf", "application/octet-stream", "*/*"))
         }
-        Text("字体许可证由导入者负责，应用不预置任何非自由字体。缺失 CJK 字形时由系统字体回退。",
+        Text("字体许可证由导入者负责，应用字体由使用者自行导入。缺失 CJK 字形时由系统字体回退。",
             fontSize = 11.sp, lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -357,7 +352,7 @@ private fun SourceSection(ctx: Context, state: ReaderState) {
         SettingRow("导出当前书源", false) {
             exportJson.launch("yandu-sources.json")
         }
-        Text("应用为本地空壳阅读器，不预置任何书源、站点规则或小说内容。",
+        Text("砚读是通用阅读器与格式/协议解析工具，书源、目录、书籍与服务端点由使用者自行配置。",
             fontSize = 11.sp, lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -365,15 +360,14 @@ private fun SourceSection(ctx: Context, state: ReaderState) {
 
 @Composable
 private fun AboutSection() {
-    SectionCard("版本与合规") {
-        DisclaimerBlock()
+    SectionCard("版本信息") {
         Spacer(Modifier.height(10.dp))
         val ctx = LocalContext.current
         ProfileRow("版本", "砚读 ${com.yuanbao.reader.BuildConfig.VERSION_NAME} / versionCode ${com.yuanbao.reader.BuildConfig.VERSION_CODE}", RowTail.Summary)
         ProfileRow("目标平台", "Android ${android.os.Build.VERSION.RELEASE} · targetSdk ${ctx.applicationInfo.targetSdkVersion} · edge-to-edge", RowTail.Summary)
         ProfileRow("签名", "CI 支持正式私钥（提供 secrets 时），否则演示签名", RowTail.Summary)
         Text("只借鉴主流阅读器的信息架构与交互范式，不移植 GPL/AGPL 代码、"
-            + "不复制美术资产与 Logo、不预置书源与内容、不预置非自由字体。",
+            + "不复制美术资产与 Logo，书源、内容与字体由使用者自行配置。",
             fontSize = 11.sp, lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

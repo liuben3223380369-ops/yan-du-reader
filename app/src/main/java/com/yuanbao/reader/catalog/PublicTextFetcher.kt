@@ -21,7 +21,7 @@ data class FetchedText(val bytes: ByteArray, val ext: String, val via: String)
  *   3) 中文古籍 → 中文维基文库 API 的纯文本 extract；
  *   4) 都取不到 → 返回 null，UI 明确提示并保留官方页面 / 本地导入入口。
  *
- * 边界：正文**不进安装包、不预置、不缓存到仓库**，只在你点击后取回并落本机 filesDir；
+ * 说明：正文只在你点击后取回并落本机 filesDir；
  * 25MB 上限、超时可控；古籍分卷站点可能只返回目录或首卷，如实告知不粉饰。
  */
 object PublicTextFetcher {

@@ -1,7 +1,7 @@
-"""v4.0.0 全量功能不折扣 + 红色合规免责回归（静态契约 + 算法等价）。
+"""v4.0.0 全量功能不折扣回归（v4.9.0：冗余限制声明已删除）。
 
 用户要求：只做技术性实现，不再用合规削减功能；标红说明「一切只能用作用户有权限的内容」
-并给出免责声明。本脚本验证这两件事都真的落到工程里，且原有能力没有回退。
+本脚本验证全量能力落到工程里，且删除声明后原有能力没有回退。
 """
 import os
 import re
@@ -39,29 +39,27 @@ def main():
         if not cond:
             fails += 1
 
-    print("A. 红色合规与免责声明（不削减功能，只做呈现）")
-    c = src("ui/Compliance.kt")
-    for k in ["const val SHORT", "const val FULL", "fun accepted", "fun accept",
-              "ComplianceBanner", "ComplianceGate", "DisclaimerBlock",
-              "errorContainer", "MaterialTheme.colorScheme.error", "Checkbox"]:
-        check(k in c, f"Compliance.{k}")
-    check("拥有合法访问权" in c and "免责" in c and "自行承担" in c,
-          "免责文本含「有权使用」与责任条款")
-    check("7 条" in c or "7\\. 生效" in c, "完整 7 条条款")
-    check("ComplianceGate" in src("ui/shell/ReaderShell.kt") and
-          "if (!accepted)" in src("ui/shell/ReaderShell.kt"), "首启强制确认门接入")
-    check("ComplianceBanner" in src("ui/feature/discover/DiscoverScreen.kt"), "分类页红色横幅")
-    check(src("ui/feature/discover/SourceTools.kt").count("ComplianceBanner") >= 4,
-          "导入/体检/公版库/OPDS 四处红色横幅")
-    p = src("ui/feature/profile/ProfileScreen.kt")
-    check("ComplianceBanner(compact = true)" in p and "DisclaimerBlock()" in p,
-          "我的主页横幅 + 关于页免责全文")
-    check("合规与免责（必读）" in p, "关于卡片有红色免责入口")
-    e = src("ui/feature/profile/ExtraSheets.kt")
-    check(e.count("ComplianceBanner") >= 1 and "DisclaimerSheet" in e,
-          "新增面板与独立免责页均有红色声明")
+    print("A. 冗余限制声明已清除（v4.9.0）")
+    ui_dir = os.path.join(SRC, "ui")
+    check(not os.path.exists(os.path.join(ui_dir, "Compliance.kt")),
+          "Compliance.kt 整文件已删除")
+    all_src_text = ""
+    for base, _, files in os.walk(SRC):
+        for f in files:
+            if f.endswith(".kt"):
+                all_src_text += open(os.path.join(base, f), encoding="utf-8").read()
+    for k in ["ComplianceBanner", "ComplianceGate", "DisclaimerBlock",
+              "DisclaimerSheet", "仅限你有权使用的内容", "⚠ 合规与免责（必读）"]:
+        check(k not in all_src_text, f"源码不再出现 {k}")
+    sh = src("ui/shell/ReaderShell.kt")
+    check("if (!accepted)" not in sh and "ComplianceGate" not in sh,
+          "首启强制确认门已删除，进入不再被拦截")
     sx = read("app/src/main/res/values/strings.xml")
-    check("有权" in sx and "免责" in sx, "strings.xml 资源化免责文案")
+    check("disclaimer_" not in sx and "有权" not in sx,
+          "strings.xml 不再含声明字符串")
+    check("fun HomeScreen(" in src("ui/feature/home/HomeScreen.kt") and
+          "fun ProfileScreen(" in src("ui/feature/profile/ProfileScreen.kt"),
+          "首页与我的页仍完整可进")
 
     print("B. 使用者自有凭证（中性通用组件）")
     v = src("core/CredentialVault.kt")
@@ -116,7 +114,7 @@ def main():
                               "fun wrap", "fun unwrap", "CredentialVault"]),
         ("ai/LocalModelBridge.kt", ["fun apply", "fun load", "fun save", "modelPath"]),
         ("source/SourceMarket.kt", ["fun rate", "fun ranked", "addSubscription",
-                                    "removeSubscription", "不预置"]),
+                                    "removeSubscription", "评分只用于本机排序"]),
         ("ui/CarMode.kt", ["MODE_TYPE_CAR", "fun enabled"]),
         ("tts/HttpTts.kt", ["synthesizeStream", "Flow<ByteArray>", "8192"]),
     ]:
@@ -134,13 +132,13 @@ def main():
     g = read("app/build.gradle.kts")
     check("System.getenv(\"YANDU_KEYSTORE\")" in g and "official.exists()" in g,
           "CI 可注入使用者正式私钥")
-    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
+    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
     w = read(".github/workflows/build-apk.yml")
     check("SIGNING_KEYSTORE_BASE64" in w and "YANDU_STORE_PASSWORD" in w,
           "CI secrets 接线")
     check("python3 tools/test_full.py" in w, "CI 跑全量回归")
     it = read("app/src/androidTest/java/com/yuanbao/reader/InstrumentedFullTest.kt")
-    for k in ["Compliance", "CredentialVault", "SyncE2EE", "SourceMarket",
+    for k in ["CredentialVault", "SyncE2EE", "SourceMarket",
               "HuffCdic", "RuleHttpClient"]:
         check(k in it, f"仪器测试覆盖 {k}")
 
@@ -154,13 +152,14 @@ def main():
           "无 assets 目录，APK 不携带书籍正文")
     r = read("README.md")
     check("## v4.0.0" in r, "README 有 v4.0.0 章节")
-    check("仅限你有权使用的内容" in r and "免责" in r, "README 顶部红色警示与免责")
+    check("当前版本 v4.9.0 / versionCode 22" in r and
+          "红色合规免责" not in r, "README 已移除限制声明")
     check("不实现密钥提取" in r or "密钥提取" in r, "README 如实写明非通用组件边界")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")
         sys.exit(1)
-    print("PASS: 红色合规免责、全量技术能力、格式/同步/AI/OCR/TTS、正式签名与空壳口径全部自洽")
+    print("PASS: 冗余限制声明已清除、全量技术能力/格式/同步/AI/OCR/TTS/签名不受影响")
 
 
 if __name__ == "__main__":

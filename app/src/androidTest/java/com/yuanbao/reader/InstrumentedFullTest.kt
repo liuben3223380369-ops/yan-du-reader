@@ -1,9 +1,7 @@
 package com.yuanbao.reader
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yuanbao.reader.ai.CompanionSettings
@@ -15,8 +13,6 @@ import com.yuanbao.reader.source.RuleHttpClient
 import com.yuanbao.reader.source.SourceMarket
 import com.yuanbao.reader.store.Store
 import com.yuanbao.reader.sync.SyncE2EE
-import com.yuanbao.reader.ui.Compliance
-import com.yuanbao.reader.ui.ComplianceBanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,7 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * v4.0 真机仪器测试：红色合规、凭证加密容器、端到端加密、评分订阅、
+ * v4.0 真机仪器测试：凭证加密容器、端到端加密、评分订阅、
  * 本机模型覆盖、HUFF/CDIC 防御、通用 HTTP 非法地址兜底。
  * CI 用 assembleDebugAndroidTest 编译；真机 / Test Lab 可直接执行。
  */
@@ -38,25 +34,6 @@ class InstrumentedFullTest {
         ApplicationProvider.getApplicationContext()
 
     private fun store(): Store = Store(ctx()).apply { switchProfile("instrumented_full") }
-
-    @Test
-    fun complianceGateRequiresExplicitAcceptance() {
-        val s = store()
-        Compliance.accept(s, false)
-        assertFalse(Compliance.accepted(s))
-        Compliance.accept(s)
-        assertTrue(Compliance.accepted(s))
-        assertTrue(Compliance.SHORT.contains("合法访问权"))
-        assertTrue(Compliance.FULL.contains("自行承担"))
-    }
-
-    @Test
-    fun redBannerIsActuallyDisplayed() {
-        composeRule.setContent {
-            MaterialTheme { ComplianceBanner() }
-        }
-        composeRule.onNodeWithText("仅限你有权使用的内容").assertIsDisplayed()
-    }
 
     @Test
     fun credentialVaultEncryptsAndIsHostIsolated() {

@@ -92,7 +92,7 @@ def main():
     check("链接不是可直接下载的书籍文件" in o, "HTML 落地页兜底")
     check("isZip" in o and "isPdf" in o, "只接受 ZIP/EPUB/PDF/文本容器")
 
-    print("E. 空壳合规：不预置书源规则与书籍内容")
+    print("E. 资源检查：不打包书源规则与书籍内容")
     all_kt = ""
     for base, _, files in os.walk(SRC):
         for f in files:
@@ -111,11 +111,12 @@ def main():
     check("importBytes" in src("format/BookImporter.kt"), "网络下载可走同一导入链路")
     ui = src("ui/feature/discover/SourceTools.kt")
     check("SourceProbeSheet" in ui and "PublicLibrarySheet" in ui, "两个工具页存在")
-    check("不预置任何书源" in ui, "界面明确告知不预置书源")
+    check("不预置" not in ui and "ComplianceBanner" not in ui,
+          "界面不再出现设限文案与警示横幅")
 
     print("F. 版本与文档口径")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
+    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
     r = read("README.md")
     check("## v3.1.0" in r, "README 有 v3.1.0 章节")
     check("侵犯著作权罪" in r or "获刑" in r, "README 如实写明判例风险")

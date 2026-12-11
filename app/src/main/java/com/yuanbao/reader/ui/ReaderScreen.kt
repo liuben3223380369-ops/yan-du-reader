@@ -563,7 +563,7 @@ fun ReaderScreen(
             onJump = { chapterIndex = it }, onDismiss = { showParallel = false })
     }
 
-    // 字体导入：复制到私有目录，不预置任何非自由字体
+    // 字体导入：复制到私有目录，字体由使用者自行导入
     val fontLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -678,7 +678,7 @@ fun ReaderScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         Text("字体替换会改变字符宽度并触发全量重排。缺失 CJK 字形时由系统字体回退，"
-                            + "不同机型断行可能不同；字体许可证由导入者自行负责，应用不预置字体。",
+                            + "不同机型断行可能不同；字体许可证由导入者自行负责，字体由使用者自行导入。",
                             fontSize = 11.sp, lineHeight = 18.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

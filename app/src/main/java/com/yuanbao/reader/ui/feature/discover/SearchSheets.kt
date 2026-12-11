@@ -37,7 +37,6 @@ fun SearchDiagSheet(rows: List<DiagRow>, onDismiss: () -> Unit) {
             Text("本次搜索的逐源记录（含隐藏浏览器渲染、规则求值结果）",
                 fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
-            ComplianceBanner(compact = true)
             Spacer(Modifier.height(6.dp))
             Text("区分：「书源体检」是单独对全部源跑连通 → 搜索 → 目录 → 正文四级探测；" +
                 "「搜索诊断」只记录刚才这一次搜索里每个源发生什么。",
@@ -136,7 +135,6 @@ fun SearchSettingsSheet(config: SearchConfig, onChange: (SearchConfig) -> Unit, 
             Text("搜索设置", style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            ComplianceBanner(compact = true)
             Spacer(Modifier.height(12.dp))
             Text("参考公开实现：Legado 默认 32 并发 / 30s；hehecat 默认 24 并发 / 15s + 60s 端到端兜底。",
                 fontSize = 11.sp, lineHeight = 16.sp,

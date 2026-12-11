@@ -20,7 +20,7 @@ class AppContainer(ctx: Context) {
     val appContext: Context = ctx.applicationContext
     val store = Store(appContext)
     val vault = CredentialVault(appContext)
-    /** v4.5：站点响应写回的会话 Cookie，按域隔离，可一键清除；不预置任何账号。 */
+    /** v4.5：站点响应写回的会话 Cookie，按域隔离，可一键清除；账号由使用者自行配置。 */
     val cookieJar = DomainCookieJar(store)
     val engine = SourceEngine(store).also {
         it.vault = vault

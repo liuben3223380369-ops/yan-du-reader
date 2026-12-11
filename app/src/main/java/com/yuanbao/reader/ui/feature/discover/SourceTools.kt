@@ -38,7 +38,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * 书源体检：在用户设备与网络里真实验证，四级探测（连通→搜索→目录→正文）。
- * 应用不预置任何书源；这里只检测用户自己导入的源。
+ * 这里只检测使用者自己导入的源。
  */
 @Composable
 fun SourceProbeSheet(state: ReaderState, scope: CoroutineScope, onDismiss: () -> Unit) {
@@ -67,9 +67,8 @@ fun SourceProbeSheet(state: ReaderState, scope: CoroutineScope, onDismiss: () ->
         ) {
             Text("书源体检", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(6.dp))
-            ComplianceBanner(compact = true)
             Spacer(Modifier.height(4.dp))
-            Text("在你自己的网络里逐源实测：连通 / 搜索 / 目录 / 正文。应用不预置任何书源。",
+            Text("在你自己的网络里逐源实测：连通 / 搜索 / 目录 / 正文。以下只列你导入的源。",
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
 
@@ -175,7 +174,7 @@ private fun ProbeCard(r: ProbeResult) {
 /**
  * 公版书库：只列官方运营、明确公共领域 / 开放获取的 OPDS 目录。
  * 默认全部不启用；每个条目可在用户自己的网络下自检。
- * 不预置任何书籍正文、不预置任何第三方小说站抓取规则。
+ * 书籍与规则由使用者自行导入。
  */
 @Composable
 fun PublicLibrarySheet(
@@ -199,10 +198,9 @@ fun PublicLibrarySheet(
         ) {
             Text("全球公版书库", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(6.dp))
-            ComplianceBanner(compact = true)
             Spacer(Modifier.height(4.dp))
             Text("全球 ${PublicCatalogs.defaults.size} 个目录（App 内可读 ${PublicCatalogs.opdsCount} · 官方网页 ${PublicCatalogs.webCount}）。"
-                + "默认全部关闭，不自动联网、不预置书籍。地址可能漂移，请在自己的网络下自检。",
+                + "默认全部关闭、不自动联网。地址可能漂移，请在自己的网络下自检。",
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
 
@@ -319,7 +317,7 @@ fun PublicLibrarySheet(
                 }
             }
 
-            Text("合规边界：上述目录只指向公共领域与开放获取文献。应用不打包任何"
+            Text("说明：上述目录指向公共领域与开放获取文献。应用不打包任何"
                 + "第三方小说站的抓取规则，也不缓存任何书籍正文到本地包内。",
                 fontSize = 10.sp, lineHeight = 16.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -384,7 +382,6 @@ fun OpdsBrowseSheet(
                     modifier = Modifier.weight(1f))
                 TextButton(onClick = onDismiss) { Text("关闭", fontSize = 12.sp) }
             }
-            ComplianceBanner(compact = true)
             Spacer(Modifier.height(8.dp))
             if (loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -534,7 +531,6 @@ fun SourceImportDialog(
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                ComplianceBanner(compact = true)
                 Spacer(Modifier.height(8.dp))
                 Card(
                     colors = CardDefaults.cardColors(

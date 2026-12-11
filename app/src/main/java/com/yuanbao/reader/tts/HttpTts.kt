@@ -13,7 +13,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * HttpTTS：用户自建/自托管朗读服务，端点与凭据全部由用户填写，应用不预置任何服务。
+ * HttpTTS：用户自建/自托管朗读服务，端点与凭据由使用者填写。
  * 约定 POST JSON {"text":..., "rate":..., "voice":...}，响应为音频二进制（mp3/wav/ogg）。
  */
 class HttpTtsEngine(

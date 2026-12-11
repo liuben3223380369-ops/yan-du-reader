@@ -17,10 +17,10 @@ import javax.crypto.spec.GCMParameterSpec
  *
  * 只保存**使用者手动录入**的 Cookie / 请求头 / Token，按 host 隔离，
  * 用 Android Keystore 里的 AES-256-GCM 密钥整体加密后落盘；应用不生成、
- * 不猜测、不预置任何账号凭证，也不自动从浏览器抓取 Cookie。
+ * 不猜测、账号凭证由使用者自行录入。
  *
  * 合法用途示例：自建 Calibre-Web / Kavita / 机构 OPDS / 已订阅服务的个人登录态。
- * 应用不校验权利状态，使用限制由 [com.yuanbao.reader.ui.Compliance] 呈现。
+ * 应用不校验权利状态。
  */
 class CredentialVault(private val ctx: Context) {
 

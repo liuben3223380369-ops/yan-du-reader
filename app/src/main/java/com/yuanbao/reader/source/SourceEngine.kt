@@ -76,7 +76,7 @@ class SourceEngine(
 ) {
     /**
      * v4.6 书源发现页：用使用者自己导入的 `ruleExplore` + `exploreUrl` 解析分类书目。
-     * 没有 explore 规则时回退到该源的 search 规则；不预置任何站点、不自动触发。
+     * 没有 explore 规则时回退到该源的 search 规则；由使用者导入的源决定，不自动触发。
      */
     suspend fun explore(sourceId: String, url: String, page: Int = 1): List<Book> =
         withContext(Dispatchers.IO) {

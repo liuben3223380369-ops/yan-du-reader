@@ -29,7 +29,6 @@ import java.util.concurrent.atomic.AtomicInteger
  * - 文件读写限应用私有 `user_files/` 目录，禁止路径穿越；
  * - 解释模式 + 表达式长度上限 + 单线程 + 超时放弃；每源独立作用域，不共享全局状态。
  *
- * 使用限制与免责由 [com.yuanbao.reader.ui.Compliance] 以红色呈现。
  */
 object JsSandbox {
 

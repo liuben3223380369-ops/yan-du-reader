@@ -88,7 +88,6 @@ fun SourceListSheet(
             Text("书源管理", style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            ComplianceBanner(compact = true)
             Spacer(Modifier.height(8.dp))
 
             Text(

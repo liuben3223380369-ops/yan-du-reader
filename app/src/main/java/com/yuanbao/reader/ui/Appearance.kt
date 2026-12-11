@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import com.yuanbao.reader.store.Store
 import org.json.JSONObject
 
-/** 主题商店：本地主题包，不联网、不预置任何第三方资源。 */
+/** 主题商店：本地主题包，本地主题包，第三方资源由使用者自行导入。 */
 data class ThemePack(
     val id: String,
     val name: String,

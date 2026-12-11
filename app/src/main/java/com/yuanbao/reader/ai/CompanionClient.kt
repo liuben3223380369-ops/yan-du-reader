@@ -24,7 +24,7 @@ data class CompanionConfig(
 
 data class AiReply(val ok: Boolean, val text: String, val error: String = "")
 
-/** AI 伴读：OpenAI 兼容 / 自托管端点，用户自带 Key，应用不预置任何服务与模型。 */
+/** AI 伴读：OpenAI 兼容 / 自托管端点，用户自带 Key，应用服务与端点由使用者自行配置。 */
 class CompanionClient(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)

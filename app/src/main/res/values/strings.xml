@@ -6,9 +6,4 @@
     <string name="stats">统计</string>
     <string name="settings">设置</string>
     <string name="widget_desc">砚读 · 今日阅读</string>
-
-    <!-- 红色合规声明：资源化一份，便于系统/无障碍/多语言复用 -->
-    <string name="disclaimer_title">合规与免责声明</string>
-    <string name="disclaimer_short">⚠ 仅限你有权使用的内容：本应用一切联网、解析、下载、朗读与同步能力，仅可用于你本人拥有合法访问权的自有文件、公共领域作品、开放获取资源与已获授权内容。请勿用于未授权作品。</string>
-    <string name="disclaimer_notice">因导入内容、配置地址、账号凭证与使用方式产生的全部责任由使用者自行承担；应用不预置任何书籍、书源、订阅地址与账号凭证。完整免责条款见「我的 → 关于与诊断 → 合规与免责」。</string>
 </resources>

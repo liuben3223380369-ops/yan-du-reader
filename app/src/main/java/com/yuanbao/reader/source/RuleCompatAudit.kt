@@ -9,7 +9,7 @@ import com.yuanbao.reader.model.RuleSet
  * 用户反复遇到「导入了 382 个源但搜不到」——旧版只在搜索失败后给逐源诊断，
  * 且把「本地规则不支持」混在「请求失败」里。这里在**导入那一刻**就按规则文本
  * 静态分级，把能直解 / 要走脚本桥 / 需要登录态 / 不支持的量级直接写进导入报告。
- * 纯静态文本分类，不联网、不执行脚本、不预置任何源。
+ * 纯静态文本分类，纯静态文本分类，不联网、不执行脚本。
  */
 enum class CompatLevel { NATIVE, BRIDGE, PARTIAL, UNSUPPORTED }
 

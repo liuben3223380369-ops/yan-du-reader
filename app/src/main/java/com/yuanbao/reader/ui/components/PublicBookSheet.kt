@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.sp
 import com.yuanbao.reader.catalog.PublicDomainBook
 import com.yuanbao.reader.catalog.PublicTextFetcher
 import com.yuanbao.reader.format.BookImporter
-import com.yuanbao.reader.ui.ComplianceBanner
 import com.yuanbao.reader.ui.ReaderState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -43,7 +42,6 @@ fun PublicBookSheet(
                 .padding(horizontal = 20.dp, vertical = 10.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            ComplianceBanner(compact = true)
             Spacer(Modifier.height(10.dp))
             Text(book.title, style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold)

@@ -25,7 +25,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.yuanbao.reader.format.BookImporter
 import com.yuanbao.reader.model.Book
 import com.yuanbao.reader.source.PublicCatalog
-import com.yuanbao.reader.ui.ComplianceBanner
 import com.yuanbao.reader.ui.ReaderState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -128,7 +127,6 @@ fun InAppLibraryBrowserSheet(
             Modifier.fillMaxWidth().fillMaxHeight(0.92f)
                 .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            ComplianceBanner(compact = true)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

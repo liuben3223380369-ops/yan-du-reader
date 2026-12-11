@@ -12,9 +12,9 @@ import org.json.JSONObject
  * 对照安装包结构层观察：成熟阅读器有 `CookieJar` + `CookieManager`，能保持站点会话。
  * 砚读之前只有「使用者手动录入的自有凭证」，站点写回的 Set-Cookie 全部丢弃。
  *
- * 边界与 APP 红色声明一致：
+ * 实现说明：
  * · 只保存**站点响应写回**的 Set-Cookie，按 host 隔离，过期即弃；
- * · 不自动登录、不填表、不识别验证码、不预置任何账号；
+ * · 不自动登录、不填表、不识别验证码、账号由使用者自行配置；
  * · 使用者可在设置里一键清除全部会话；凭证仍只来自「自有凭证」手动录入。
  */
 class DomainCookieJar(private val store: Store) : CookieJar {

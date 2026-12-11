@@ -5,7 +5,7 @@
 - 链接导入：https 直链、legado://?src= 提取、非 URL 当 JSON 文本。
 - 规则方言：class.x / id.x / tag.a.0 / [!0,-1] / @html / || / && / ##正则##替换 /
   {{$.a..b}} / 裸 JS / JSON 对象字段直取 / java.* 桥。
-- 空壳合规：不预置订阅地址、不预置规则、不落盘下载内容、无 assets。
+- 资源检查：不打包规则内容、不自动导入、不落盘下载内容、无 assets。
 
 可选：设 YANDU_COMPAT_URL 指向真实书源订阅，脚本会下载并对全量条目跑字段映射，
 打印真实统计；不设则用内置样本，CI 不需要联网。
@@ -180,7 +180,8 @@ def main():
     check('''Regex("""[?&]src=([^&]+)""")''' in compat, "legado:// 提取 src 参数")
     check("URLDecoder" in compat, "src 参数 URL 解码")
     check("MAX_BYTES" in compat and "20L * 1024 * 1024" in compat, "下载体积上限")
-    check("不预置任何订阅地址" in compat or "不预置任何" in compat, "文档声明不预置")
+    check("规则内容由使用者自行导入" in compat or "不自动导入" in compat,
+          "文档说明规则由使用者导入")
     check("ImportReport" in compat and "summary()" in compat, "诊断报告不静默")
     check("needsLogin" in compat and "dynamicHeader" in compat, "登录态/动态 header 降级计数")
 
@@ -236,7 +237,7 @@ def main():
     check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")), "无 assets 目录")
     check("DRM" in lj or "DRM" in compat, "文档明确不实现 DRM")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
+    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
     r = read("README.md")
     check("## v3.2.0" in r, "README 有 v3.2.0 章节")
 

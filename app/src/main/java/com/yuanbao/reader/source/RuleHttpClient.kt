@@ -16,7 +16,6 @@ import java.util.concurrent.TimeUnit
  *
  * 仍然不包含：验证码识别、签名逆向、设备指纹伪造、自动登录、
  * 任何站点专用的反爬绕过逻辑。凭证必须由使用者手动提供并自行确保有权使用；
- * 使用限制见 [com.yuanbao.reader.ui.Compliance]。
  */
 object RuleHttpClient {
 

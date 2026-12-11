@@ -28,7 +28,6 @@ import org.json.JSONObject
 /**
  * v4.0 全量能力设置面板。全部为中性通用技术组件：
  * 使用者自有凭证、OCR / 本机模型端点、端到端加密、评分订阅、色板导入导出。
- * 每个面板顶部常驻红色合规横幅；完整免责在 DisclaimerSheet。
  */
 
 @Composable
@@ -42,7 +41,6 @@ private fun SheetFrame(title: String, onDismiss: () -> Unit, body: @Composable C
             Text(title, style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            ComplianceBanner(compact = true)
             Spacer(Modifier.height(10.dp))
             body()
             Spacer(Modifier.height(16.dp))
@@ -263,7 +261,7 @@ fun LocalModelSheet(state: ReaderState, onDismiss: () -> Unit) {
     }
 }
 
-/** 书源评分与使用者自建订阅：全部本地，不预置任何地址、不联网推荐。 */
+/** 书源评分与使用者自建订阅：全部本地运行，不联网推荐。 */
 @Composable
 fun MarketSheet(state: ReaderState, onDismiss: () -> Unit) {
     var tick by remember { mutableStateOf(0) }
@@ -272,7 +270,7 @@ fun MarketSheet(state: ReaderState, onDismiss: () -> Unit) {
     var url by remember { mutableStateOf("") }
 
     SheetFrame("书源评分与订阅", onDismiss) {
-        NoteCard("评分只用于本机排序；订阅地址全部由你手动添加，应用不预置、不推荐、" +
+        NoteCard("评分只用于本机排序；订阅地址全部由你手动添加，应用不推荐、" +
             "不内置任何社区榜单。点击星级循环 0–5 分。")
         LabelField("新增订阅地址（https / legado://）", url, { url = it })
         Button(onClick = {
@@ -303,7 +301,7 @@ fun MarketSheet(state: ReaderState, onDismiss: () -> Unit) {
     }
 }
 
-/** 自定义主题色板导入 / 导出（本地，不预置在线主题市场）。 */
+/** 自定义主题色板导入 / 导出（本地导入 / 导出）。 */
 @Composable
 fun ThemeIoSheet(state: ReaderState, onChanged: () -> Unit, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
@@ -340,7 +338,7 @@ fun ThemeIoSheet(state: ReaderState, onChanged: () -> Unit, onDismiss: () -> Uni
     }
     SheetFrame("主题色板", onDismiss) {
         NoteCard("四套内置主题 + 使用者自定义配色。色板以 JSON 导入导出，" +
-            "不预置在线主题市场、不下载任何第三方美术资产。")
+            "主题由使用者自行配置与导入。")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { exportOut.launch("yandu-theme.json") }) {
                 Text("导出", fontSize = 12.sp)
@@ -356,31 +354,3 @@ fun ThemeIoSheet(state: ReaderState, onChanged: () -> Unit, onDismiss: () -> Uni
     }
 }
 
-/** 完整免责 + 撤销确认（撤销后重启需重新确认）。 */
-@Composable
-fun DisclaimerSheet(state: ReaderState, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 10.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Text("合规与免责", style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
-            ComplianceBanner(compact = true)
-            Spacer(Modifier.height(10.dp))
-            DisclaimerBlock()
-            Spacer(Modifier.height(10.dp))
-            TextButton(onClick = {
-                Compliance.accept(state.store, false)
-                state.message = "已撤销确认，下次启动需重新阅读并确认"
-                onDismiss()
-            }) {
-                Text("撤销确认（下次启动重新确认）", fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.error)
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-}

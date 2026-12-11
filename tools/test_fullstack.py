@@ -55,7 +55,7 @@ def main():
               "onOpenBook(res.book)", "onDismiss()",
               "a[href]", "\\\\.(epub|pdf|mobi|txt|azw3)",
               "importLink(url, label)", "25 * 1024 * 1024",
-              "onOpenBook: (Book) -> Unit", "ComplianceBanner(compact = true)"]:
+              "onOpenBook: (Book) -> Unit"]:
         check(k in b, f"InAppLibraryBrowser: {k}")
     check("CookieManager" not in b or "共享" in b, "会话说明保留在注释")
 
@@ -131,18 +131,18 @@ def main():
 
     print("G. 版本 / CI / 文档 / 声明")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
+    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_fullstack.py" in wf, "CI 跑全链路专项回归")
-    check("tag_name: v4.8.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v4.9.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.8.0" in r and "不再有任何降级" in r,
           "README 记录本轮完整实现")
     for k in ["InAppLibraryBrowserSheet", "自定义目录", "一键导入", "回调链全程打通"]:
         check(k in r, f"README 记录 {k}")
-    check("ComplianceBanner(compact = true)" in b and
-          "请只用于" in read("LICENSES.md") and "免责" in r,
-          "免责声明仍在 UI，不再作为功能降级理由")
+    check("ComplianceBanner" not in b and
+          "请只用于" not in read("LICENSES.md"),
+          "冗余限制声明已移除，功能不受影响")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

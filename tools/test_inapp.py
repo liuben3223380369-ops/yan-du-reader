@@ -6,7 +6,7 @@
 
 本轮把断点接上：用户点击后从公开站点取回公版正文 → BookImporter 落本机 →
 直接进 APP 阅读器（离线可读、书签/笔记/TTS/换源/同步都生效）。
-正文不进包、不预置、不缓存到仓库。
+正文只在用户点击后取回并落本机。
 """
 import os
 import sys
@@ -43,8 +43,7 @@ def main():
               "explaintext=1", "text.length >= 80", "25 * 1024 * 1024",
               "fun extOf(", "Dispatchers.IO"]:
         check(k in f, f"PublicTextFetcher: {k}")
-    check("正文**不进安装包" in f and "只在你点击后" in f,
-          "源码写明正文不进包、只在用户点击后取回")
+    check("只在你点击后取回" in f, "源码写明正文只在用户点击后取回")
     check("古籍分卷" in f, "如实标注分卷站点可能只返回目录/首卷")
     check(not os.path.isdir(os.path.join(ROOT, "app", "src", "main", "assets")),
           "仍无 assets 目录，APK 不携带任何书籍正文")
@@ -82,10 +81,10 @@ def main():
 
     print("E. 版本、CI、文档、合规")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
+    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_inapp.py" in wf, "CI 跑闭环专项回归")
-    check("tag_name: v4.8.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v4.9.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.8.0" in r and "意义" in r, "README 正面回答产品质问")
     lic = read("LICENSES.md")
@@ -93,7 +92,7 @@ def main():
     for t in ["test_sources.py", "test_compat.py", "test_full.py", "test_ux.py",
               "test_dynamic.py", "test_search.py", "test_browser.py",
               "test_deep.py", "test_home.py"]:
-        check("4.8.0" in read("tools/" + t), f"tools/{t} 版本断言已同步")
+        check("4.9.0" in read("tools/" + t), f"tools/{t} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

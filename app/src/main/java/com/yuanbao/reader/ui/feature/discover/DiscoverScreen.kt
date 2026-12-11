@@ -170,7 +170,6 @@ fun DiscoverScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        ComplianceBanner(compact = true)
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -212,10 +211,9 @@ fun DiscoverScreen(
                         .padding(horizontal = 20.dp, vertical = 10.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    ComplianceBanner(compact = true)
                     Spacer(Modifier.height(10.dp))
                     Text("书源工具", style = MaterialTheme.typography.titleLarge)
-                    Text("应用不预置任何书源。以下操作只作用于你自己导入的源。",
+                    Text("以下操作只作用于你导入的源。",
                         fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(12.dp))
                     ToolGroup("书源管理") {

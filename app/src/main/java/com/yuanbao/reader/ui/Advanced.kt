@@ -179,7 +179,7 @@ fun AdvancedSections(
                         }
                     }) { Text("测试") }
                 }
-                Text("摘要 / 翻译 / 人物图谱 / 划线问答在阅读页「伴读」里使用；不预置任何服务与模型。",
+                Text("摘要 / 翻译 / 人物图谱 / 划线问答在阅读页「伴读」里使用；服务与端点由使用者自行配置。",
                     fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 

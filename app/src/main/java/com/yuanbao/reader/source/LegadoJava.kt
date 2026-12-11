@@ -33,7 +33,6 @@ import javax.crypto.spec.SecretKeySpec
  *   不内置任何站点密钥、签名算法、验证码识别或反爬绕过逻辑；
  *   不实现 DRM 解密与密钥提取。
  *
- * 应用不校验使用方式是否合规，限制与免责由 [com.yuanbao.reader.ui.Compliance] 以红色呈现。
  * 未知方法由 `get()` 兜底返回空函数，避免旧规则整条崩掉。
  */
 class LegadoJava(
@@ -183,7 +182,7 @@ class LegadoJava(
             .joinToString("") { "%02x".format(it) }
     } catch (e: Exception) { "" }
 
-    /** 通用 AES 解密：规则自带 key/iv/transformation，工具不预置任何站点密钥。 */
+    /** 通用 AES 解密：规则自带 key/iv/transformation，密钥由规则自带。 */
     private fun aesDecode(dataB64: String, key: String, transformation: String, iv: String): String = try {
         val bytes = Base64.decode(dataB64, Base64.DEFAULT)
         val k = SecretKeySpec(key.toByteArray(Charsets.UTF_8), "AES")

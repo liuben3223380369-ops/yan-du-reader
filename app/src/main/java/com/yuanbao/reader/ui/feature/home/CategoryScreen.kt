@@ -26,7 +26,6 @@ import com.yuanbao.reader.source.PublicCatalog
 import com.yuanbao.reader.source.PublicCatalogs
 import com.yuanbao.reader.ui.OpdsBrowseSheet
 import com.yuanbao.reader.ui.components.InAppLibraryBrowserSheet
-import com.yuanbao.reader.ui.ComplianceBanner
 import com.yuanbao.reader.ui.Expressive
 import com.yuanbao.reader.ui.components.PublicBookSheet
 import com.yuanbao.reader.ui.pressScale
@@ -41,7 +40,7 @@ import org.json.JSONArray
  * 「内置全世界公开图书」的合法实现：离线索引是**编译期公版书目元数据**（不含正文、
  * 不含第三方抓取规则），在线扩充走 Gutendex 官方 copyright=false 接口，
  * 只在用户点击后联网；机构书库只列官方入口。书源发现用各书源自带的 explore 规则，
- * 由使用者自己导入的源决定内容，应用不预置任何站点。
+ * 内容由使用者自己导入的源决定。
  */
 private enum class CatTab { Books, Institutions, SourceExplore }
 
@@ -155,7 +154,6 @@ fun CategoryScreen(
                             }
                         }
                         item {
-                            ComplianceBanner(compact = true)
                             Spacer(Modifier.height(6.dp))
                             Text("公版状态按来源机构口径标注，各法域规则不同；" +
                                 "现代整理本、译本、影印本可能另有权利。仅用于你有权使用的内容。",
@@ -280,7 +278,6 @@ fun CategoryScreen(
                         }
                     }
                     item {
-                        ComplianceBanner(compact = true)
                         Spacer(Modifier.height(6.dp))
                         Text("只链接公共领域 / 机构声明开放获取的目录；不收录版权状态不清的书源"
                             + "（Flibusta、lib.rus.ec、The Anarchist Library 等）。"
@@ -368,7 +365,7 @@ private fun BookRow(b: PublicDomainBook, onClick: () -> Unit) {
     }
 }
 
-/** 书源发现：只列使用者自己导入的源与其 explore 分组，不预置任何站点。 */
+/** 书源发现：只列使用者自己导入的源与其 explore 分组，地址由导入的源给出。 */
 @Composable
 private fun SourceExplorePane(
     state: ReaderState, scope: CoroutineScope, onOpenBook: (Book) -> Unit
@@ -379,10 +376,9 @@ private fun SourceExplorePane(
     var note by remember { mutableStateOf("") }
     if (sources.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(vertical = 20.dp)) {
-            ComplianceBanner(compact = true)
             Spacer(Modifier.height(10.dp))
             Text("还没有带发现页的书源", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("应用不预置任何书源。到「搜索 → 书源工具 → 导入」添加你有权使用的书源；" +
+            Text("以下只列你导入的源。到「搜索 → 书源工具 → 导入」添加书源；" +
                 "导入后若该源带 ruleExplore / exploreUrl，这里会列出它的分类入口。",
                 fontSize = 11.sp, lineHeight = 17.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -392,7 +388,6 @@ private fun SourceExplorePane(
     androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(vertical = 8.dp)) {
         item {
-            ComplianceBanner(compact = true)
             Spacer(Modifier.height(6.dp))
             Text("${sources.size} 个书源带发现页 · 内容由你导入的源决定",
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

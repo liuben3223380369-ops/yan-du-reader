@@ -113,7 +113,7 @@ fun BookshelfScreen(state: ReaderState, spec: LayoutSpec, onOpen: (Book) -> Unit
                 Spacer(Modifier.height(18.dp))
                 Text("书架空空", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(8.dp))
-                Text("导入自有 TXT / EPUB，或去「发现」配置书源。\n应用不预置任何内容与书源。",
+                Text("导入自有 TXT / EPUB，或去「发现」配置书源。\n内容与书源由使用者自行配置。",
                     fontSize = 12.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(20.dp))

@@ -184,7 +184,7 @@ class SourceValidator(
     fun toReport(results: List<ProbeResult>): String {
         val sb = StringBuilder("砚读书源体检报告\n")
         sb.append("探针词：$probeKeyword · 共 ${results.size} 个源\n")
-        sb.append("只检测用户自行导入的源，应用不预置任何书源\n\n")
+        sb.append("只检测使用者自行导入的源\n\n")
         results.sortedByDescending { it.health }.forEach { r ->
             sb.append("${if (r.ok) "✓" else "✗"} ${r.name} [${r.level.label}] "
                 + "${r.health}分 · ${r.costMs}ms\n")

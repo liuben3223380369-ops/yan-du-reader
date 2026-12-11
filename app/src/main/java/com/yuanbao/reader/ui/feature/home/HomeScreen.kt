@@ -27,7 +27,6 @@ import com.yuanbao.reader.source.PublicCatalog
 import com.yuanbao.reader.source.PublicCatalogs
 import com.yuanbao.reader.ui.OpdsBrowseSheet
 import com.yuanbao.reader.ui.components.InAppLibraryBrowserSheet
-import com.yuanbao.reader.ui.ComplianceBanner
 import com.yuanbao.reader.ui.Expressive
 import com.yuanbao.reader.ui.components.CoverImage
 import com.yuanbao.reader.ui.components.PublicBookSheet
@@ -57,7 +56,6 @@ fun HomeScreen(
 ) {
     val ctx = LocalContext.current
     var detail by remember { mutableStateOf<PublicDomainBook?>(null) }
-    var showDisclaimer by remember { mutableStateOf(false) }
     var browseLib by remember { mutableStateOf<PublicCatalog?>(null) }
     var browseWeb by remember { mutableStateOf<PublicCatalog?>(null) }
     val opdsClient = remember { OpdsCatalog() }
@@ -207,7 +205,6 @@ fun HomeScreen(
                 Text("本页只含公版书目元数据，不含正文与第三方书源规则 · ",
                     fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f))
-                TextButton(onClick = { showDisclaimer = true }) { Text("查看声明", fontSize = 10.sp) }
             }
         }
     }
@@ -231,23 +228,7 @@ fun HomeScreen(
             onDismiss = { browseWeb = null }
         )
     }
-    if (showDisclaimer) {
-        AlertDialog(
-            onDismissRequest = { showDisclaimer = false },
-            title = { Text("仅限你有权使用的内容") },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-                ComplianceBanner(compact = true)
-                Spacer(Modifier.height(8.dp))
-                Text("内置索引只含公共领域 / 机构声明开放获取的**书目元数据**：书名、作者、来源、公版依据与官方检索链接。" +
-                    "不含任何小说正文、第三方书源抓取规则、订阅地址或账号。\n\n" +
-                    "「公版」按来源机构口径标注，各法域规则不同；现代整理本、译本、点校本、影印本可能另有权利。" +
-                    "下载与阅读前请自行确认你所在地法律及该具体版本的权利状态。\n\n" +
-                    "在线扩充只在你主动点击后联网，只取官方标注 copyright=false 的条目。",
-                    fontSize = 12.sp, lineHeight = 18.sp)
-            } },
-            confirmButton = { TextButton(onClick = { showDisclaimer = false }) { Text("我了解") } }
-        )
-    }
+
 }
 
 private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {

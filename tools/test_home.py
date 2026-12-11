@@ -69,8 +69,7 @@ def main():
           "URL 只取公版、按语种、按热度")
     check("downloadUrl" in c and "formats" in c, "官方 formats 里取可下载直链")
     sh = src("ui/components/PublicBookSheet.kt")
-    for k in ["fun PublicBookSheet(", "ComplianceBanner(compact = true)",
-              "BookImporter(ctx, state.store)", ".importBytes(fetched.bytes",
+    for k in ["fun PublicBookSheet(", "BookImporter(ctx, state.store)", ".importBytes(fetched.bytes",
               "openExternal(ctx, book.searchUrl)", "onOpenBook(res.book)"]:
         check(k in sh, f"PublicBookSheet: {k}")
 
@@ -78,7 +77,7 @@ def main():
     h = src("ui/feature/home/HomeScreen.kt")
     for k in ["fun HomeScreen(", "HeroContinue(", "BentoCard(", "SectionHead(",
               "PublicBookChip(", "StatCard(", "ExpressiveEnter(", "greeting()",
-              "今日公版精选", "按体裁进入", "全球公开书库", "查看声明",
+              "今日公版精选", "按体裁进入", "全球公开书库",
               "不假称", "产品说明书"]:
         check(k in h, f"HomeScreen: {k}")
     check("state.store.stats()" in h and "state.books" in h,
@@ -90,8 +89,7 @@ def main():
     cat = src("ui/feature/home/CategoryScreen.kt")
     for k in ["enum class CatTab", "fun CategoryScreen(", "ChipLine(", "BookRow(",
               "SourceExplorePane(", "parseExploreTabs(", "runExplore(",
-              "GutendexClient.popular(", "ComplianceBanner(compact = true)",
-              "state.engine.explore(", "公版状态按来源机构口径标注"]:
+              "GutendexClient.popular(", "state.engine.explore(", "公版状态按来源机构口径标注"]:
         check(k in cat, f"CategoryScreen: {k}")
     check("离线 ${offline.size} 条" in cat and "在线扩充" in cat,
           "离线索引与在线扩充分开计数")
@@ -162,10 +160,10 @@ def main():
 
     print("I. 版本、CI、文档与合规")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
+    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_home.py" in wf, "CI 跑首页专项回归")
-    check("tag_name: v4.8.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v4.9.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.8.0" in r and "Bento" in r and "Gutendex" in r,
           "README 记录 UI 调研与公版目录结论")
@@ -174,7 +172,7 @@ def main():
     for f in ["tools/test_sources.py", "tools/test_compat.py", "tools/test_full.py",
               "tools/test_ux.py", "tools/test_dynamic.py", "tools/test_search.py",
               "tools/test_browser.py", "tools/test_deep.py"]:
-        check("4.8.0" in read(f), f"{f} 版本断言已同步")
+        check("4.9.0" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

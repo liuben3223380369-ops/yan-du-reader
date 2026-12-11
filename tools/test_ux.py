@@ -41,9 +41,8 @@ def main():
     check("verticalScroll(rememberScrollState())" in dlg, "内容区加 verticalScroll")
     check("heightIn(max = 420.dp)" in dlg, "内容区限高，长报告可滚完")
     check("r.summary()" in dlg, "诊断报告全文仍完整展示")
-    check("ComplianceBanner(compact = true)" in dlg, "导入页警示改为一行")
-    check("三种输入：① https 订阅直链" in dlg and "应用不预置任何书源与内容" not in dlg,
-          "说明文字精简并分列三种输入，不再重复大段警告")
+    check("ComplianceBanner" not in dlg, "导入页不再有警示横幅")
+    check("三种输入：① https 订阅直链" in dlg, "说明文字分列三种输入")
     compat = src("source/SourceCompat.kt")
     check("自有凭证" in compat and "java.ajax 支持全方法" in compat,
           "导入报告文案同步到 v4.x 实际能力（不再写『不注入账号凭证』）")
@@ -98,34 +97,29 @@ def main():
     check("showSources" in dv and "SourceListSheet(" in dv,
           "分类页「书源 N 个 ›」可点开列表")
 
-    print("E. 警告精简：一行常驻 + 点击展开，首启/关于仍保留全文")
-    c = src("ui/Compliance.kt")
-    check("查看声明 ›" in c and "showFull" in c and "onExpand" not in c,
-          "compact 版是一行红字且可点开全文（已删未使用参数）")
-    check("Modifier.clickable" in c, "一行横幅可点击")
-    check("if (compact) {" in c and "Compliance.SHORT" in c,
-          "完整卡片只在非 compact（首启门）出现")
-    check("Compliance.FULL.trim()" in c and "heightIn(max = 420.dp)" in c,
-          "展开的免责全文可滚动读完")
-    check("ComplianceGate" in src("ui/shell/ReaderShell.kt"), "首启强制确认门保留")
-    check("DisclaimerBlock()" in src("ui/feature/profile/ProfileScreen.kt"),
-          "关于页免责全文保留")
-    check("ComplianceBanner(compact = true)" in src("ui/feature/profile/ProfileScreen.kt"),
-          "我的主页横幅改一行")
-    check(src("ui/feature/discover/SourceTools.kt").count("ComplianceBanner") >= 4,
-          "导入/体检/公版库/OPDS 仍都有标红提示，只是一行")
+    print("E. 冗余限制声明已清除")
+    all_kt_text = ""
+    for base, _, files in os.walk(SRC):
+        for f in files:
+            if f.endswith(".kt"):
+                all_kt_text += open(os.path.join(base, f), encoding="utf-8").read()
+    for k in ["ComplianceBanner", "ComplianceGate", "DisclaimerBlock",
+              "DisclaimerSheet", "查看声明 ›", "仅限你有权使用的内容"]:
+        check(k not in all_kt_text, f"源码不再出现 {k}")
+    check(not os.path.exists(os.path.join(SRC, "ui/Compliance.kt")),
+          "Compliance.kt 已删除")
     red = read("README.md")
-    check("<font color=\"red\">" in red, "README 顶部红字警示保留")
+    check("<font color=\"red\">" not in red, "README 顶部红字警示已移除")
 
     print("F. 版本与口径")
     g = read("app/build.gradle.kts")
-    check('versionName = "4.8.0"' in g and "versionCode = 21" in g, "版本 4.8.0 / 21")
+    check('versionName = "4.9.0"' in g and "versionCode = 22" in g, "版本 4.9.0 / 22")
     check("## v4.8.0" in red, "README 有 v4.8.0 章节")
     w = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_ux.py" in w, "CI 跑真机 UX 回归")
     check("python3 tools/test_dynamic.py" in w, "CI 跑动态化回归")
     for f in ["tools/test_sources.py", "tools/test_compat.py", "tools/test_full.py"]:
-        check("4.8.0" in read(f), f"{f} 版本断言已同步")
+        check("4.9.0" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")
