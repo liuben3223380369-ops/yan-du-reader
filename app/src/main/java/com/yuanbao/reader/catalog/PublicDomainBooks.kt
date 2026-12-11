@@ -99,23 +99,12 @@ object PublicDomainBooks {
         PublicDomainBook("en-24", "Metamorphosis", "Franz Kafka", "德语", "20世纪初", "小说", "Project Gutenberg / Standard Ebooks", "1915 年出版，译本权属需核对", "Metamorphosis", gutenberg("Metamorphosis"))
     )
 
-    /** 国内外公开机构目录（分类页「按机构浏览」，只给官方入口，不抓取内容）。 */
+    /** 国内外公开机构目录（v4.7）：单一数据源，直接派生自全球目录清单。 */
     data class Institution(val id: String, val name: String, val region: String, val url: String, val scope: String)
-    val institutions = listOf(
-        Institution("gutenberg", "Project Gutenberg", "国际", "https://www.gutenberg.org/ebooks/search.opds/", "7 万余部公版经典 · 官方 OPDS；官方计划 2027 年停用 XML 版、转 OPDS 2.0 JSON"),
-        Institution("gutendex", "Gutendex", "国际", "https://gutendex.com/books", "Gutenberg 元数据 JSON API，支持 copyright=false / languages / search / topic"),
-        Institution("standard", "Standard Ebooks", "国际", "https://standardebooks.org/opds/all", "志愿者精校公版经典，DRM-free EPUB"),
-        Institution("openlibrary", "Open Library OPDS", "国际", "https://openlibrary.org/opds/", "Internet Archive 书目，OPDS 2.0 JSON"),
-        Institution("archive", "Internet Archive BookServer", "国际", "https://bookserver.archive.org/", "开放获取与历史文献"),
-        Institution("feedbooks", "Feedbooks 公版区", "国际", "https://catalog.feedbooks.com/publicdomain/browse.atom", "仅 publicdomain 分区，不连接商业书城"),
-        Institution("wikisource", "中文维基文库", "中国", "https://zh.wikisource.org/", "中文公版古籍与近代文本"),
-        Institution("ctext", "中国哲学书电子化计划", "中国", "https://ctext.org/zhs", "先秦两汉典籍全文与影印"),
-        Institution("shuge", "书格", "中国", "https://www.shuge.org/", "公版高清古籍善本与书画，无水印不加密"),
-        Institution("gallica", "法国国家图书馆 Gallica", "法国", "https://gallica.bnf.fr/", "逾四百万份免费电子文献，含敦煌遗书"),
-        Institution("idp", "国际敦煌项目 IDP", "国际", "https://idp.bl.uk/", "大英图书馆发起的丝路文献联合数字化"),
-        Institution("bodleian", "牛津博德利图书馆中文珍藏", "英国", "https://digital.bodleian.ox.ac.uk/collections/chinese", "中文古籍、地图与稿本高清大图"),
-        Institution("bsb", "巴伐利亚州立图书馆东亚数字馆藏", "德国", "https://ostasien.digitale-sammlungen.de/", "中/日/韩原版书与宋元珍本")
-    )
+    val institutions: List<Institution>
+        get() = com.yuanbao.reader.source.PublicCatalogs.defaults.map { c ->
+            Institution(c.id, c.name, c.region, c.url, c.note)
+        }
 
     val all: List<PublicDomainBook> = chinese + world
 

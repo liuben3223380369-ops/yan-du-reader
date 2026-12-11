@@ -46,13 +46,16 @@ def main():
     c = src("catalog/PublicDomainBooks.kt")
     for k in ["data class PublicDomainBook(", "object PublicDomainBooks",
               "fun gutenberg(", "fun wikisource(", "fun ctext(",
-              "data class Institution(", "val institutions = listOf(",
+              "data class Institution(", "val institutions: List<Institution>",
               "fun filter(", "fun featured(", "object GutendexClient",
               "copyright=false", "gutendex.com/books", "application/epub+zip"]:
         check(k in c, f"PublicDomainBooks: {k}")
     check("www.gutenberg.org" in c and "zh.wikisource.org" in c and
-          "ctext.org" in c and "gallica.bnf.fr" in c and "standardebooks.org" in c,
-          "国内外官方公开目录地址齐全")
+          "ctext.org" in c, "内置公版书目指向官方公开目录")
+    lib = src("source/OpdsCatalog.kt")
+    check("gallica.bnf.fr/opds" in lib and "standardebooks.org/opds/all" in lib and
+          "gutenberg.org/ebooks/search.opds/" in lib,
+          "全球官方公开目录地址齐全（单一数据源）")
     check("不含任何小说正文" in c and "不建 assets" in c and "不自动联网" in c,
           "源码写明只含元数据 / 无正文 / 不自动联网")
     check("现代整理本" in c or "译本" in c, "标注现代整理本与译本权利风险")
@@ -75,7 +78,7 @@ def main():
     h = src("ui/feature/home/HomeScreen.kt")
     for k in ["fun HomeScreen(", "HeroContinue(", "BentoCard(", "SectionHead(",
               "PublicBookChip(", "StatCard(", "ExpressiveEnter(", "greeting()",
-              "今日公版精选", "按体裁进入", "国内外公开书库", "查看声明",
+              "今日公版精选", "按体裁进入", "全球公开书库", "查看声明",
               "不假称", "产品说明书"]:
         check(k in h, f"HomeScreen: {k}")
     check("state.store.stats()" in h and "state.books" in h,

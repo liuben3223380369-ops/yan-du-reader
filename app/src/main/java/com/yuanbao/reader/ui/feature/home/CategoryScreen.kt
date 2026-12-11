@@ -23,6 +23,10 @@ import com.yuanbao.reader.catalog.GutendexClient
 import com.yuanbao.reader.catalog.PublicDomainBook
 import com.yuanbao.reader.catalog.PublicDomainBooks
 import com.yuanbao.reader.model.Book
+import com.yuanbao.reader.source.OpdsCatalog
+import com.yuanbao.reader.source.PublicCatalog
+import com.yuanbao.reader.source.PublicCatalogs
+import com.yuanbao.reader.ui.OpdsBrowseSheet
 import com.yuanbao.reader.ui.ComplianceBanner
 import com.yuanbao.reader.ui.Expressive
 import com.yuanbao.reader.ui.components.PublicBookSheet
@@ -51,6 +55,9 @@ fun CategoryScreen(
     val ctx = LocalContext.current
     var tab by remember { mutableStateOf(CatTab.Books) }
     var detail by remember { mutableStateOf<PublicDomainBook?>(null) }
+    var browseLib by remember { mutableStateOf<PublicCatalog?>(null) }
+    var libFilter by remember { mutableStateOf("全部") }
+    val opdsClient = remember { OpdsCatalog() }
     var lang by remember { mutableStateOf<String?>(null) }
     var genre by remember { mutableStateOf<String?>(null) }
     var era by remember { mutableStateOf<String?>(null) }
@@ -157,34 +164,93 @@ fun CategoryScreen(
             }
 
             CatTab.Institutions -> {
+                // v4.7：不再只是「打开网页」。OPDS 目录直接在 App 内浏览 → 搜索 →
+                // 下载公版 EPUB/TXT/PDF 入库；无公开 OPDS 的机构才退到系统浏览器。
+                val shown = PublicCatalogs.byRegion().map { (r, list) ->
+                    r to list.filter { c ->
+                        libFilter == "全部" ||
+                            (libFilter == "App 内可读" && c.kind == "opds") ||
+                            (libFilter == "官方网页" && c.kind == "web")
+                    }
+                }.filter { (_, list) -> list.isNotEmpty() }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("全部", "App 内可读", "官方网页").forEach { f ->
+                        FilterChip(selected = libFilter == f, onClick = { libFilter = f },
+                            label = { Text(f, fontSize = 10.sp) },
+                            shape = RoundedCornerShape(Expressive.Shape.pill.dp))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 androidx.compose.foundation.lazy.LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(vertical = 8.dp)) {
                     item {
-                        Text("国内外公开书库 · ${PublicDomainBooks.institutions.size} 家官方入口",
+                        Text("全球公开书库 · ${PublicCatalogs.defaults.size} 家（App 内可读 ${PublicCatalogs.opdsCount} · 官方网页 ${PublicCatalogs.webCount}）",
                             fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Text("只列机构地址，点击在系统浏览器自行浏览；应用不抓取、不缓存其内容。",
-                            fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("「免费」不等于「公版」：聚合目录里含受版权保护文献，需按站点授权筛选。"
+                            + "全部目录默认关闭、不自动联网；点击即为你主动发起的一次连接。",
+                            fontSize = 10.sp, lineHeight = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    items(PublicDomainBooks.institutions, key = { it.id }) { ins ->
-                        val src = remember(ins.id) { MutableInteractionSource() }
-                        Card(
-                            Modifier.fillMaxWidth().pressScale(src)
-                                .clickable(interactionSource = src, indication = null) {
-                                    openExternal(ctx, ins.url)
-                                },
-                            shape = RoundedCornerShape(Expressive.Shape.large.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                        ) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text("${ins.name} · ${ins.region}", fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold)
-                                Text(ins.scope, fontSize = 10.sp, lineHeight = 14.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(ins.url, fontSize = 9.sp, color = MaterialTheme.colorScheme.primary)
+                    shown.forEach { (region, list) ->
+                        item(key = "r-$region") {
+                            Text("$region · ${list.size}", fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 6.dp))
+                        }
+                        items(list, key = { it.id }) { c ->
+                            val src = remember(c.id) { MutableInteractionSource() }
+                            Card(
+                                Modifier.fillMaxWidth().pressScale(src)
+                                    .clickable(interactionSource = src, indication = null) {
+                                        if (c.kind == "opds") {
+                                            PublicCatalogs.setEnabled(state.store, c.id, true)
+                                            browseLib = c
+                                        } else openExternal(ctx, c.url)
+                                    },
+                                shape = RoundedCornerShape(Expressive.Shape.large.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            ) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(c.name, fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.weight(1f))
+                                        Surface(
+                                            color = if (c.kind == "opds")
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            else MaterialTheme.colorScheme.tertiaryContainer,
+                                            shape = RoundedCornerShape(Expressive.Shape.small.dp)
+                                        ) {
+                                            Text(if (c.kind == "opds") "App 内可读" else "官方网页",
+                                                fontSize = 9.sp,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                        }
+                                    }
+                                    Text("${c.language} · ${c.rights}", fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(c.note, fontSize = 10.sp, lineHeight = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (c.caveat.isNotBlank())
+                                        Text("注意：${c.caveat}", fontSize = 9.sp,
+                                            lineHeight = 13.sp, color = MaterialTheme.colorScheme.error)
+                                    Text(c.url, fontSize = 9.sp, maxLines = 1,
+                                        color = MaterialTheme.colorScheme.primary)
+                                }
                             }
                         }
+                    }
+                    item {
+                        ComplianceBanner(compact = true)
+                        Spacer(Modifier.height(6.dp))
+                        Text("只链接公共领域 / 机构声明开放获取的目录；不收录版权状态不清的书源"
+                            + "（Flibusta、lib.rus.ec、The Anarchist Library 等）。"
+                            + "HathiTrust 全文需机构 OAuth、DOAB 只做发现服务不托管全文、"
+                            + "Trove 商业书需借书证——均已在卡片上标注，不宣称免费读全书。",
+                            fontSize = 10.sp, lineHeight = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -195,6 +261,13 @@ fun CategoryScreen(
 
     detail?.let { b -> PublicBookSheet(b, state, scope, onOpenBook = onOpenBook,
             onDismiss = { detail = null }) }
+    browseLib?.let { c ->
+        OpdsBrowseSheet(
+            ctx = ctx, state = state, client = opdsClient,
+            title = c.name, url = PublicCatalogs.urlOf(state.store, c),
+            userAgent = c.userAgent, onDismiss = { browseLib = null }
+        )
+    }
 }
 
 @Composable

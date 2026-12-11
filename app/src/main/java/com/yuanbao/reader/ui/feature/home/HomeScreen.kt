@@ -22,6 +22,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yuanbao.reader.catalog.PublicDomainBook
 import com.yuanbao.reader.catalog.PublicDomainBooks
+import com.yuanbao.reader.source.OpdsCatalog
+import com.yuanbao.reader.source.PublicCatalog
+import com.yuanbao.reader.source.PublicCatalogs
+import com.yuanbao.reader.ui.OpdsBrowseSheet
 import com.yuanbao.reader.ui.ComplianceBanner
 import com.yuanbao.reader.ui.Expressive
 import com.yuanbao.reader.ui.components.CoverImage
@@ -53,6 +57,8 @@ fun HomeScreen(
     val ctx = LocalContext.current
     var detail by remember { mutableStateOf<PublicDomainBook?>(null) }
     var showDisclaimer by remember { mutableStateOf(false) }
+    var browseLib by remember { mutableStateOf<PublicCatalog?>(null) }
+    val opdsClient = remember { OpdsCatalog() }
     val books = state.books
     val recent = books.maxByOrNull { it.lastReadAt }
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
@@ -157,7 +163,7 @@ fun HomeScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatCard("在架", "${books.size} 册", Modifier.weight(1f))
                     StatCard("今日", "$todayMinutes 分", Modifier.weight(1f))
-                    StatCard("公开目录", "${PublicDomainBooks.institutions.size} 家", Modifier.weight(1f))
+                    StatCard("全球书库", "${PublicCatalogs.defaults.size} 家", Modifier.weight(1f))
                 }
             }
         }
@@ -166,29 +172,26 @@ fun HomeScreen(
         item {
             ExpressiveEnter(6, reduceMotion) {
                 Column {
-                    SectionHead("国内外公开书库", "只列官方入口 · 点击在系统浏览器打开") {
+                    SectionHead("全球公开书库", "点击在 App 内浏览并下载公版书 · ${PublicCatalogs.opdsCount} 个可读目录") {
                         onNavigate(Screen.Category)
                     }
                     Spacer(Modifier.height(8.dp))
-                    PublicDomainBooks.institutions.take(5).forEach { ins ->
-                        val src = remember(ins.id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    PublicCatalogs.defaults.filter { it.kind == "opds" }.take(5).forEach { c ->
+                        val src = remember(c.id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Card(
                             Modifier.fillMaxWidth().padding(bottom = 8.dp)
                                 .pressScale(src, reduceMotion)
                                 .clickable(interactionSource = src, indication = null) {
-                                    try {
-                                        ctx.startActivity(android.content.Intent(
-                                            android.content.Intent.ACTION_VIEW,
-                                            android.net.Uri.parse(ins.url)))
-                                    } catch (e: Throwable) { }
+                                    PublicCatalogs.setEnabled(state.store, c.id, true)
+                                    browseLib = c
                                 },
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
                             shape = RoundedCornerShape(Expressive.Shape.large.dp)
                         ) {
                             Column(Modifier.padding(12.dp)) {
-                                Text(ins.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${ins.region} · ${ins.scope}", fontSize = 10.sp,
+                                Text(c.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("${c.region} · ${c.note}", fontSize = 10.sp,
                                     maxLines = 2, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -210,6 +213,13 @@ fun HomeScreen(
     detail?.let { b ->
         PublicBookSheet(b, state, scope, onOpenBook = onOpenBook,
             onDismiss = { detail = null })
+    }
+    browseLib?.let { c ->
+        OpdsBrowseSheet(
+            ctx = ctx, state = state, client = opdsClient,
+            title = c.name, url = PublicCatalogs.urlOf(state.store, c),
+            userAgent = c.userAgent, onDismiss = { browseLib = null }
+        )
     }
     if (showDisclaimer) {
         AlertDialog(

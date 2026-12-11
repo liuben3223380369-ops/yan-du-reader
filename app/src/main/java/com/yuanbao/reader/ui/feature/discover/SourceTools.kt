@@ -3,6 +3,7 @@
 package com.yuanbao.reader.ui
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -179,24 +180,29 @@ fun PublicLibrarySheet(state: ReaderState, scope: CoroutineScope, onDismiss: () 
     val client = remember { OpdsCatalog() }
     var tick by remember { mutableStateOf(0) }
     val enabled = remember(tick) { PublicCatalogs.enabled(state.store) }
-    var openFeed by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var openFeed by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var checks by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 10.dp)
+                .verticalScroll(rememberScrollState())
         ) {
-            Text("公版书库", style = MaterialTheme.typography.titleLarge)
+            Text("全球公版书库", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(6.dp))
             ComplianceBanner(compact = true)
             Spacer(Modifier.height(4.dp))
-            Text("公共领域 / 开放获取目录（OPDS）。默认全部关闭，不自动联网、不预置书籍。"
-                + "地址可能随服务方调整，请在自己的网络下自检。",
+            Text("全球 ${PublicCatalogs.defaults.size} 个目录（App 内可读 ${PublicCatalogs.opdsCount} · 官方网页 ${PublicCatalogs.webCount}）。"
+                + "默认全部关闭，不自动联网、不预置书籍。地址可能漂移，请在自己的网络下自检。",
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
 
-            PublicCatalogs.defaults.forEach { c ->
+            PublicCatalogs.byRegion().forEach { (region, list) ->
+                Text(region, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                list.forEach { c ->
                 val on = enabled.contains(c.id)
                 val url = remember(tick) { PublicCatalogs.urlOf(state.store, c) }
                 Card(
@@ -218,8 +224,13 @@ fun PublicLibrarySheet(state: ReaderState, scope: CoroutineScope, onDismiss: () 
                             })
                         }
                         Spacer(Modifier.height(4.dp))
+                        Text("${c.language} · ${if (c.kind == "opds") "App 内可读" else "官方网页"}",
+                            fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
                         Text(c.note, fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (c.caveat.isNotBlank())
+                            Text("注意：${c.caveat}", fontSize = 10.sp, lineHeight = 14.sp,
+                                color = MaterialTheme.colorScheme.error)
                         Text(url, fontSize = 9.sp, maxLines = 1,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
                         checks[c.id]?.let {
@@ -233,18 +244,28 @@ fun PublicLibrarySheet(state: ReaderState, scope: CoroutineScope, onDismiss: () 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             TextButton(onClick = {
                                 scope.launch {
-                                    val (ok, msg) = client.check(url)
+                                    val (ok, msg) = client.check(url, c.userAgent)
                                     checks = checks + (c.id to msg)
                                     state.message = "${c.name}：$msg"
                                 }
                             }) { Text("自检", fontSize = 11.sp) }
-                            TextButton(enabled = on, onClick = {
-                                openFeed = c.name to url
-                            }) { Text("浏览目录", fontSize = 11.sp) }
+                            if (c.kind == "opds") {
+                                TextButton(enabled = on, onClick = {
+                                    openFeed = Triple(c.name, url, c.userAgent)
+                                }) { Text("浏览目录", fontSize = 11.sp) }
+                            } else {
+                                TextButton(onClick = {
+                                    try {
+                                        ctx.startActivity(Intent(Intent.ACTION_VIEW,
+                                            android.net.Uri.parse(url)))
+                                    } catch (e: Throwable) { }
+                                }) { Text("打开官方页面", fontSize = 11.sp) }
+                            }
                         }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                }
             }
 
             Text("合规边界：上述目录只指向公共领域与开放获取文献。应用不打包任何"
@@ -259,19 +280,20 @@ fun PublicLibrarySheet(state: ReaderState, scope: CoroutineScope, onDismiss: () 
     if (target != null) {
         OpdsBrowseSheet(
             ctx = ctx, state = state, client = client,
-            title = target.first, url = target.second,
+            title = target.first, url = target.second, userAgent = target.third,
             onDismiss = { openFeed = null }
         )
     }
 }
 
 @Composable
-private fun OpdsBrowseSheet(
+fun OpdsBrowseSheet(
     ctx: Context,
     state: ReaderState,
     client: OpdsCatalog,
     title: String,
     url: String,
+    userAgent: String = "",
     onDismiss: () -> Unit
 ) {
     var feed by remember { mutableStateOf<OpdsFeed?>(null) }
@@ -282,7 +304,7 @@ private fun OpdsBrowseSheet(
 
     LaunchedEffect(navStack.last().second) {
         loading = true
-        feed = client.fetch(navStack.last().second)
+        feed = client.fetch(navStack.last().second, navStack.last().second, userAgent)
         loading = false
     }
 

@@ -73,7 +73,7 @@ def main():
     o = src("source/OpdsCatalog.kt")
     catalogs = re.findall(r'PublicCatalog\(\s*"([^"]+)"', o)
     print("  内置目录:", catalogs)
-    check(len(catalogs) == 5, "5 个官方公版目录")
+    check(len(catalogs) >= 30, "全球公开目录（>=30 家）")
     check(all(k in o for k in ["gutenberg.org", "standardebooks.org",
                                "feedbooks.com/publicdomain", "archive.org",
                                "openlibrary.org"]), "域名均为公版/开放获取服务")
