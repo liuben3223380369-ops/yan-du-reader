@@ -50,167 +50,45 @@ Installing Android SDK Build-Tools 33.0.1 in /usr/local/lib/android/sdk/build-to
 > Task :app:javaPreCompileDebug
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
+> Task :app:processDebugManifestForPackage
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
 > Task :app:desugarDebugFileDependencies
 > Task :app:compressDebugAssets
-> Task :app:mergeDebugJniLibFolders
+> Task :app:processDebugResources
 > Task :app:checkDebugDuplicateClasses
-> Task :app:mergeDebugNativeLibs NO-SOURCE
-> Task :app:processDebugManifestForPackage
+> Task :app:compileDebugKotlin
 > Task :app:mergeExtDexDebug
+> Task :app:mergeDebugJniLibFolders
+> Task :app:mergeDebugNativeLibs NO-SOURCE
 > Task :app:mergeLibDexDebug
 > Task :app:stripDebugDebugSymbols NO-SOURCE
-> Task :app:processDebugResources
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:buildKotlinToolingMetadata
 > Task :app:preReleaseBuild UP-TO-DATE
 > Task :app:generateReleaseBuildConfig
-> Task :app:checkReleaseAarMetadata
 > Task :app:generateReleaseResValues
+> Task :app:checkReleaseAarMetadata
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseResources
 > Task :app:packageReleaseResources
 > Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
-> Task :app:processReleaseMainManifest
-> Task :app:processReleaseManifest
 > Task :app:parseReleaseLocalResources
-> Task :app:javaPreCompileRelease
-> Task :app:extractProguardFiles
-> Task :app:mergeReleaseJniLibFolders
-> Task :app:mergeReleaseNativeLibs NO-SOURCE
-> Task :app:stripReleaseDebugSymbols NO-SOURCE
-> Task :app:extractReleaseNativeSymbolTables NO-SOURCE
-> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
-> Task :app:checkReleaseDuplicateClasses
-> Task :app:processReleaseManifestForPackage
-> Task :app:mergeReleaseArtProfile
-> Task :app:mergeReleaseShaders
-> Task :app:compileReleaseShaders NO-SOURCE
-> Task :app:generateReleaseAssets UP-TO-DATE
-> Task :app:mergeReleaseAssets
-> Task :app:processApplicationManifestReleaseForBundle
-> Task :app:collectReleaseDependencies
-> Task :app:sdkReleaseDependencyData
-> Task :app:validateSigningRelease
-> Task :app:writeReleaseAppMetadata
-> Task :app:writeReleaseSigningConfigVersions
-> Task :app:preDebugAndroidTestBuild SKIPPED
-> Task :app:compressReleaseAssets
-> Task :app:processDebugAndroidTestManifest
-> Task :app:generateDebugAndroidTestBuildConfig
-> Task :app:checkDebugAndroidTestAarMetadata
-> Task :app:generateDebugAndroidTestResValues
-> Task :app:mapDebugAndroidTestSourceSetPaths
-> Task :app:generateDebugAndroidTestResources
-> Task :app:javaPreCompileDebugAndroidTest
-> Task :app:mergeDebugAndroidTestShaders
-> Task :app:compileDebugAndroidTestShaders NO-SOURCE
-> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
-> Task :app:mergeDebugAndroidTestAssets
-> Task :app:compressDebugAndroidTestAssets
-> Task :app:desugarDebugAndroidTestFileDependencies
-> Task :app:mergeDebugAndroidTestJniLibFolders
-> Task :app:mergeDebugAndroidTestResources
-> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
-> Task :app:checkDebugAndroidTestDuplicateClasses
-> Task :app:processDebugAndroidTestResources
+
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/LegadoJava.kt:141:32 Unresolved reference: ChineseConvert
+e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/LegadoJava.kt:142:32 Unresolved reference: ChineseConvert
+
+> Task :app:processReleaseMainManifest
 > Task :app:mergeReleaseResources
-> Task :app:processReleaseResources
-> Task :app:mergeExtDexDebugAndroidTest
-> Task :app:mergeLibDexDebugAndroidTest
-> Task :app:validateSigningDebugAndroidTest
-> Task :app:writeDebugAndroidTestSigningConfigVersions
-> Task :app:bundleReleaseResources
-> Task :app:compileDebugKotlin
-> Task :app:compileReleaseKotlin
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/MainActivity.kt:38:16 'setter for statusBarColor: Int' is deprecated. Deprecated in Java
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/MainActivity.kt:39:16 'setter for navigationBarColor: Int' is deprecated. Deprecated in Java
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/content/CorpusNormalizer.kt:55:20 Parameter 'prefix' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/format/EpubStyle.kt:132:38 There is more than one label with such a name in this scope
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/format/LocalWeights.kt:35:16 Parameter 'ctx' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/format/MobiBook.kt:90:17 Name shadowed: p
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/format/PdfBook.kt:39:18 Parameter 'ctx' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/reader/Offline.kt:23:9 Parameter 'ahead' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/AnalyzeUrl.kt:98:19 Variable 'out' initializer is redundant
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/RuleEvaluator.kt:305:47 Unnecessary non-null assertion (!!) on a non-null receiver of type String
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/SourceValidator.kt:128:51 Unnecessary non-null assertion (!!) on a non-null receiver of type Book
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/sync/SyncE2EE.kt:46:29 Parameter 'store' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/tts/TtsController.kt:63:34 This declaration overrides deprecated member but not marked as deprecated itself. Please add @Deprecated annotation or suppress. See https://youtrack.jetbrains.com/issue/KT-47902 for details
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/tts/TtsForegroundService.kt:57:41 'FLAG_HANDLES_MEDIA_BUTTONS: Int' is deprecated. Deprecated in Java
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/tts/TtsForegroundService.kt:58:36 'FLAG_HANDLES_TRANSPORT_CONTROLS: Int' is deprecated. Deprecated in Java
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/Dynamics.kt:167:13 Variable 'dir' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/Dynamics.kt:313:25 'LinearProgressIndicator(Float, Modifier = ..., Color = ..., Color = ..., StrokeCap = ...): Unit' is deprecated. Use the overload that takes `progress` as a lambda
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/ExcerptCard.kt:13:16 Parameter 'store' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/ReaderExtras.kt:117:5 Parameter 'book' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/ReaderExtras.kt:202:17 'Divider(Modifier = ..., Dp = ..., Color = ...): Unit' is deprecated. Renamed to HorizontalDivider
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/ReaderExtras.kt:235:5 Parameter 'book' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/bookshelf/BookshelfScreen.kt:213:33 'LinearProgressIndicator(Float, Modifier = ..., Color = ..., Color = ..., StrokeCap = ...): Unit' is deprecated. Use the overload that takes `progress` as a lambda
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/bookshelf/BookshelfScreen.kt:254:29 'LinearProgressIndicator(Float, Modifier = ..., Color = ..., Color = ..., StrokeCap = ...): Unit' is deprecated. Use the overload that takes `progress` as a lambda
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/discover/DiscoverScreen.kt:272:13 'LinearProgressIndicator(Float, Modifier = ..., Color = ..., Color = ..., StrokeCap = ...): Unit' is deprecated. Use the overload that takes `progress` as a lambda
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/discover/SourceTools.kt:298:42 Variable 'ok' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:66:9 Variable 'today' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/profile/ProfileScreen.kt:228:5 Parameter 'ctx' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/stats/StatsScreen.kt:63:9 Variable 'streak' is never used
-
-> Task :app:compileDebugKotlin
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/MainActivity.kt:38:16 'setter for statusBarColor: Int' is deprecated. Deprecated in Java
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/MainActivity.kt:39:16 'setter for navigationBarColor: Int' is deprecated. Deprecated in Java
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/content/CorpusNormalizer.kt:55:20 Parameter 'prefix' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/format/EpubStyle.kt:132:38 There is more than one label with such a name in this scope
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/format/LocalWeights.kt:35:16 Parameter 'ctx' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/format/MobiBook.kt:90:17 Name shadowed: p
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/format/PdfBook.kt:39:18 Parameter 'ctx' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/reader/Offline.kt:23:9 Parameter 'ahead' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/AnalyzeUrl.kt:98:19 Variable 'out' initializer is redundant
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/RuleEvaluator.kt:305:47 Unnecessary non-null assertion (!!) on a non-null receiver of type String
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/source/SourceValidator.kt:128:51 Unnecessary non-null assertion (!!) on a non-null receiver of type Book
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/sync/SyncE2EE.kt:46:29 Parameter 'store' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/tts/TtsController.kt:63:34 This declaration overrides deprecated member but not marked as deprecated itself. Please add @Deprecated annotation or suppress. See https://youtrack.jetbrains.com/issue/KT-47902 for details
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/tts/TtsForegroundService.kt:57:41 'FLAG_HANDLES_MEDIA_BUTTONS: Int' is deprecated. Deprecated in Java
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/tts/TtsForegroundService.kt:58:36 'FLAG_HANDLES_TRANSPORT_CONTROLS: Int' is deprecated. Deprecated in Java
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/Dynamics.kt:167:13 Variable 'dir' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/Dynamics.kt:313:25 'LinearProgressIndicator(Float, Modifier = ..., Color = ..., Color = ..., StrokeCap = ...): Unit' is deprecated. Use the overload that takes `progress` as a lambda
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/ExcerptCard.kt:13:16 Parameter 'store' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/ReaderExtras.kt:117:5 Parameter 'book' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/ReaderExtras.kt:202:17 'Divider(Modifier = ..., Dp = ..., Color = ...): Unit' is deprecated. Renamed to HorizontalDivider
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/ReaderExtras.kt:235:5 Parameter 'book' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/bookshelf/BookshelfScreen.kt:213:33 'LinearProgressIndicator(Float, Modifier = ..., Color = ..., Color = ..., StrokeCap = ...): Unit' is deprecated. Use the overload that takes `progress` as a lambda
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/bookshelf/BookshelfScreen.kt:254:29 'LinearProgressIndicator(Float, Modifier = ..., Color = ..., Color = ..., StrokeCap = ...): Unit' is deprecated. Use the overload that takes `progress` as a lambda
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/discover/DiscoverScreen.kt:272:13 'LinearProgressIndicator(Float, Modifier = ..., Color = ..., Color = ..., StrokeCap = ...): Unit' is deprecated. Use the overload that takes `progress` as a lambda
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/discover/SourceTools.kt:298:42 Variable 'ok' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/home/HomeScreen.kt:66:9 Variable 'today' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/profile/ProfileScreen.kt:228:5 Parameter 'ctx' is never used
-w: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/main/java/com/yuanbao/reader/ui/feature/stats/StatsScreen.kt:63:9 Variable 'streak' is never used
-
-> Task :app:compileReleaseJavaWithJavac
-> Task :app:compileDebugJavaWithJavac
-> Task :app:dexBuilderDebug
-> Task :app:mergeDebugGlobalSynthetics
-> Task :app:processDebugJavaRes
-> Task :app:mergeDebugJavaResource
-> Task :app:mergeProjectDexDebug
-> Task :app:mergeReleaseGeneratedProguardFiles
-> Task :app:processReleaseJavaRes
-> Task :app:bundleDebugClassesToCompileJar
-> Task :app:mergeReleaseJavaResource
-> Task :app:packageDebug
-> Task :app:createDebugApkListingFileRedirect
-> Task :app:assembleDebug
-
-> Task :app:compileDebugAndroidTestKotlin FAILED
-e: file:///home/runner/work/yan-du-reader/yan-du-reader/app/src/androidTest/java/com/yuanbao/reader/UiAutomationTest.kt:6:33 Unresolved reference: onNode
-
-> Task :app:lintVitalAnalyzeRelease
-> Task :app:minifyReleaseWithR8
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':app:compileDebugAndroidTestKotlin'.
+Execution failed for task ':app:compileDebugKotlin'.
 > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
    > Compilation error. See log for more details
 
@@ -220,7 +98,7 @@ Execution failed for task ':app:compileDebugAndroidTestKotlin'.
 > Get more help at https://help.gradle.org.
 
 * Exception is:
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugAndroidTestKotlin'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileDebugKotlin'.
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.lambda$executeIfValid$1(ExecuteActionsTaskExecuter.java:149)
 	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:282)
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:147)
@@ -406,5 +284,5 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	... 2 more
 
 
-BUILD FAILED in 6m 13s
-91 actionable tasks: 91 executed
+BUILD FAILED in 2m 30s
+38 actionable tasks: 38 executed
