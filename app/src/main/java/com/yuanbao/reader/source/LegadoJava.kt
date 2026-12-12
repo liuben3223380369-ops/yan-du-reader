@@ -138,8 +138,8 @@ class LegadoJava(
         "toNumChapter" -> toNumChapter(str(a.getOrNull(0)))
         // v5.2：按订阅里真正出现过的 java.* 名补齐通用运算，不再落到「未知方法返回空」
         "toast", "longToast" -> { vars["__toast"] = str(a.getOrNull(0)); "" }
-        "t2s" -> RuleEvaluator.ChineseConvert.toSimplified(str(a.getOrNull(0)))
-        "s2t" -> RuleEvaluator.ChineseConvert.toTraditional(str(a.getOrNull(0)))
+        "t2s" -> ChineseConvert.toSimplified(str(a.getOrNull(0)))
+        "s2t" -> ChineseConvert.toTraditional(str(a.getOrNull(0)))
         "getWebViewUA" -> DEFAULT_UA
         "strToBytes" -> try {
             Base64.encodeToString(str(a.getOrNull(0)).toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
