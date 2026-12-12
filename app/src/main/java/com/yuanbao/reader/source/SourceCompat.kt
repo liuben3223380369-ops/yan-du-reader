@@ -19,6 +19,8 @@ data class ImportReport(
     val withJava: Int = 0,
     val needsLogin: Int = 0,
     val skipped: Int = 0,
+    val added: Int = 0,
+    val updated: Int = 0,
     val dialect: String = "",
     val source: String = "",
     val notes: List<String> = emptyList(),
@@ -35,6 +37,7 @@ data class ImportReport(
         append("来源：$source\n")
         append("格式：$dialect\n")
         append("共 $total 条 · 成功映射 $mapped 条 · 无有效规则 $skipped 条\n")
+        append("入库：新增 $added 条 · 覆盖更新 $updated 条\n")
         append("含 JS 脚本 $withJs 条 · 含 java.* 调用 $withJava 条 · 需登录态 $needsLogin 条")
         compat?.let { append("\n").append(it.summary()) }
         if (notes.isNotEmpty()) {
@@ -212,6 +215,34 @@ object SourceCompat {
             val name = o.optString("bookSourceName").ifBlank { o.optString("name") }
             if (name.isBlank() && !anyRule) continue
 
+            // v5.1：订阅维护者写下的响应时间 / 权重 / 排序 / 会话与登录元数据全部落盘，
+            // 否则 health 一律 100、orderSources 排序键全同，第一批只按文件顺序跑前 24 条。
+            val rt = o.optLong("respondTime", 0L)
+            val wt = o.optInt("weight", 0)
+            val initialHealth = when {
+                rt in 1..3000 -> 100
+                rt in 3001..8000 -> 88
+                rt > 8000 -> 74
+                wt < 0 -> 60
+                else -> 100
+            }
+            val loginUrl = o.optString("loginUrl").trim()
+            val loginUi = when (val v = o.opt("loginUi")) {
+                is JSONObject -> v.toString()
+                is String -> v
+                else -> ""
+            }
+            val concurrentRate = when (val v = o.opt("concurrentRate")) {
+                is String -> v
+                is Number -> v.toString()
+                is JSONObject -> v.toString()
+                else -> ""
+            }
+            val searchRuleObj = runCatching {
+                (root.optJSONObject("ruleSearch") ?: root.optJSONObject("searchRule")
+                    ?: JSONObject()).optString("checkKeyWord")
+            }.getOrDefault("")
+
             out.add(
                 BookSource(
                     name = name.ifBlank { "未命名书源 ${i + 1}" },
@@ -221,11 +252,32 @@ object SourceCompat {
                     exploreUrl = o.optString("exploreUrl"),
                     headersJson = hj,
                     enabled = o.optBoolean("enabled", true),
+                    health = initialHealth,
                     search = s,
                     info = rs(info),
                     toc = t,
                     content = c,
-                    explore = rs(explore)
+                    explore = rs(explore),
+                    bookSourceType = o.optInt("bookSourceType", 0),
+                    customOrder = o.optInt("customOrder", 0),
+                    weight = wt,
+                    respondTime = rt,
+                    lastUpdateTime = o.optLong("lastUpdateTime", 0L),
+                    enabledCookieJar = o.optBoolean("enabledCookieJar", false),
+                    enabledExplore = o.optBoolean("enabledExplore", true),
+                    enabledSearch = o.optBoolean("enabledSearch", true),
+                    loginUrl = loginUrl,
+                    loginUi = loginUi,
+                    loginCheckJs = o.optString("loginCheckJs"),
+                    loginJs = o.optString("loginJs"),
+                    jsLib = o.optString("jsLib"),
+                    coverDecodeJs = o.optString("coverDecodeJs"),
+                    bookUrlPattern = o.optString("bookUrlPattern"),
+                    concurrentRate = concurrentRate,
+                    bookSourceTimeout = o.optInt("bookSourceTimeout", 0),
+                    checkKeyWord = searchRuleObj,
+                    variableComment = o.optString("variableComment"),
+                    sourceComment = o.optString("bookSourceComment")
                 )
             )
         }

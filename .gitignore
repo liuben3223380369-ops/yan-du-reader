@@ -10,3 +10,5 @@ captures/
 *.apk
 *.aab
 art/
+tools/__pycache__/
+*.pyc

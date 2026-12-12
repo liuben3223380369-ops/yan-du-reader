@@ -370,7 +370,9 @@ private fun BookRow(b: PublicDomainBook, onClick: () -> Unit) {
 private fun SourceExplorePane(
     state: ReaderState, scope: CoroutineScope, onOpenBook: (Book) -> Unit
 ) {
-    val sources = state.sources.filter { it.enabled && it.exploreUrl.isNotBlank() }
+    val sources = state.sources.filter {
+        it.enabled && it.enabledExplore && it.exploreUrl.isNotBlank()
+    }
     var picked by remember { mutableStateOf<String?>(null) }
     var results by remember { mutableStateOf<List<Book>>(emptyList()) }
     var note by remember { mutableStateOf("") }

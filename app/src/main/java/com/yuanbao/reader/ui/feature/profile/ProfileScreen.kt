@@ -366,6 +366,8 @@ private fun AboutSection() {
         ProfileRow("版本", "砚读 ${com.yuanbao.reader.BuildConfig.VERSION_NAME} / versionCode ${com.yuanbao.reader.BuildConfig.VERSION_CODE}", RowTail.Summary)
         ProfileRow("目标平台", "Android ${android.os.Build.VERSION.RELEASE} · targetSdk ${ctx.applicationInfo.targetSdkVersion} · edge-to-edge", RowTail.Summary)
         ProfileRow("签名", "CI 支持正式私钥（提供 secrets 时），否则演示签名", RowTail.Summary)
+        ProfileRow("布局档位", CarMode.label(ctx, ctx.resources.configuration.screenWidthDp), RowTail.Summary)
+        ProfileRow("模式", CarMode.describe(ctx), RowTail.Summary)
         Text("只借鉴主流阅读器的信息架构与交互范式，不移植 GPL/AGPL 代码、"
             + "不复制美术资产与 Logo，书源、内容与字体由使用者自行配置。",
             fontSize = 11.sp, lineHeight = 18.sp,

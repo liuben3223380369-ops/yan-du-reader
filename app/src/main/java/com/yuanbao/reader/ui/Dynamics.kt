@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -85,10 +86,17 @@ fun rememberLayoutSpec(
         w >= 600 -> WindowClass.Medium
         else -> WindowClass.Compact
     }
-    val columns = when (cls) {
-        WindowClass.Compact -> if (w >= 400) 3 else 2
-        WindowClass.Medium -> 5
-        WindowClass.Expanded -> 7
+    // v5.1：CarMode 不再是只定义不调用的文件。真实 UI mode（车机）与桌面宽度档
+    // 用它的规格；普通手机一律走原有 cls 逻辑，行为不变。
+    val modeLayout = CarMode.layout(LocalContext.current, w)
+    val (modeCols, _, modeFontScale) = CarMode.spec(modeLayout)
+    val columns = when (modeLayout) {
+        CarMode.Layout.Car, CarMode.Layout.Desktop -> modeCols
+        else -> when (cls) {
+            WindowClass.Compact -> if (w >= 400) 3 else 2
+            WindowClass.Medium -> 5
+            WindowClass.Expanded -> 7
+        }
     }
     val nav = if (w >= 600 && (h < 720 || w >= 840)) NavStyle.Rail else NavStyle.Bottom
     val realHinge = hinge.present
@@ -108,7 +116,7 @@ fun rememberLayoutSpec(
         },
         contentMaxWidthDp = if (w >= 840) 760 else 600,
         hingeDp = hingeDp,
-        fontScale = configuration.fontScale,
+        fontScale = configuration.fontScale * modeFontScale,
         density = density,
         reduceMotion = reduceMotion,
         hingePresent = realHinge,

@@ -60,7 +60,28 @@ data class BookSource(
     val info: RuleSet = RuleSet(),
     val toc: RuleSet = RuleSet(),
     val content: RuleSet = RuleSet(),
-    val explore: RuleSet = RuleSet()   // v4.6：ruleExplore / exploreRule，分类页「书源发现」
+    val explore: RuleSet = RuleSet(),   // v4.6：ruleExplore / exploreRule，分类页「书源发现」
+    // v5.1：订阅里维护过的元数据不再整块丢弃。排序 / 会话 / 登录 / 限流 / 自检都靠它们。
+    val bookSourceType: Int = 0,
+    val customOrder: Int = 0,
+    val weight: Int = 0,
+    val respondTime: Long = 0L,
+    val lastUpdateTime: Long = 0L,
+    val enabledCookieJar: Boolean = false,
+    val enabledExplore: Boolean = true,
+    val enabledSearch: Boolean = true,
+    val loginUrl: String = "",
+    val loginUi: String = "",
+    val loginCheckJs: String = "",
+    val loginJs: String = "",
+    val jsLib: String = "",
+    val coverDecodeJs: String = "",
+    val bookUrlPattern: String = "",
+    val concurrentRate: String = "",
+    val bookSourceTimeout: Int = 0,
+    val checkKeyWord: String = "",
+    val variableComment: String = "",
+    val sourceComment: String = ""
 ) {
     fun toJson() = JSONObject().apply {
         put("id", id); put("name", name); put("group", group); put("baseUrl", baseUrl)
@@ -70,6 +91,17 @@ data class BookSource(
         put("search", search.toJson()); put("info", info.toJson())
         put("toc", toc.toJson()); put("content", content.toJson())
         put("explore", explore.toJson())
+        put("bookSourceType", bookSourceType); put("customOrder", customOrder)
+        put("weight", weight); put("respondTime", respondTime)
+        put("lastUpdateTime", lastUpdateTime)
+        put("enabledCookieJar", enabledCookieJar); put("enabledExplore", enabledExplore)
+        put("enabledSearch", enabledSearch)
+        put("loginUrl", loginUrl); put("loginUi", loginUi)
+        put("loginCheckJs", loginCheckJs); put("loginJs", loginJs); put("jsLib", jsLib)
+        put("coverDecodeJs", coverDecodeJs); put("bookUrlPattern", bookUrlPattern)
+        put("concurrentRate", concurrentRate); put("bookSourceTimeout", bookSourceTimeout)
+        put("checkKeyWord", checkKeyWord); put("variableComment", variableComment)
+        put("sourceComment", sourceComment)
     }
     companion object {
         fun from(o: JSONObject) = BookSource(
@@ -81,7 +113,17 @@ data class BookSource(
             RuleSet.from(o.optJSONObject("info") ?: JSONObject()),
             RuleSet.from(o.optJSONObject("toc") ?: JSONObject()),
             RuleSet.from(o.optJSONObject("content") ?: JSONObject()),
-            RuleSet.from(o.optJSONObject("explore") ?: JSONObject())
+            RuleSet.from(o.optJSONObject("explore") ?: JSONObject()),
+            o.optInt("bookSourceType", 0), o.optInt("customOrder", 0),
+            o.optInt("weight", 0), o.optLong("respondTime", 0L),
+            o.optLong("lastUpdateTime", 0L),
+            o.optBoolean("enabledCookieJar", false), o.optBoolean("enabledExplore", true),
+            o.optBoolean("enabledSearch", true),
+            o.optString("loginUrl"), o.optString("loginUi"), o.optString("loginCheckJs"),
+            o.optString("loginJs"), o.optString("jsLib"), o.optString("coverDecodeJs"),
+            o.optString("bookUrlPattern"), o.optString("concurrentRate"),
+            o.optInt("bookSourceTimeout", 0), o.optString("checkKeyWord"),
+            o.optString("variableComment"), o.optString("sourceComment")
         )
     }
 }

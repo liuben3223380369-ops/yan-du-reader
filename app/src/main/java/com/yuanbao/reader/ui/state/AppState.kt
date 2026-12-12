@@ -96,15 +96,36 @@ class ReaderState(val store: Store, val engine: SourceEngine) {
                 com.yuanbao.reader.source.ImportReport(error = "解析异常")
         ) { engine.importWithReport(text, if (com.yuanbao.reader.source.SourceCompat.isUrl(input))
             "网络链接" else label) }
-        importReport = report
-        if (list.isEmpty()) { message = "未解析到有效书源（${report.error ?: "格式不支持"}）"; return }
+        if (list.isEmpty()) {
+            importReport = report
+            message = "未解析到有效书源（${report.error ?: "格式不支持"}）"; return
+        }
         val all = store.sources().toMutableList()
         var added = 0
+        var updated = 0
+        // v5.1：同一订阅再次导入 = 覆盖更新规则，而不是「已存在就全跳过」。
+        // 保留原 id（书架书籍的 sourceId 与统计都指向它）与使用者手动设置的启用状态。
         list.forEach { s ->
-            if (all.none { it.baseUrl == s.baseUrl && it.name == s.name }) { all.add(s); added++ }
+            val idx = all.indexOfFirst { it.baseUrl == s.baseUrl && it.name == s.name }
+            if (idx >= 0) {
+                val old = all[idx]
+                val changed = old.search != s.search || old.toc != s.toc ||
+                    old.content != s.content || old.explore != s.explore ||
+                    old.info != s.info || old.searchUrl != s.searchUrl ||
+                    old.exploreUrl != s.exploreUrl || old.headersJson != s.headersJson ||
+                    old.weight != s.weight || old.customOrder != s.customOrder ||
+                    old.respondTime != s.respondTime
+                all[idx] = s.copy(
+                    id = old.id,
+                    enabled = old.enabled && s.enabled,
+                    health = if (old.health in 1..99) old.health else s.health
+                )
+                if (changed) updated++
+            } else { all.add(s); added++ }
         }
         store.saveSources(all); refresh()
-        message = "已导入 $added 个书源（共 ${report.total} 条 · 有效规则 ${report.mapped} 条）"
+        importReport = report.copy(added = added, updated = updated)
+        message = "新增 $added 个 · 覆盖更新 $updated 个（共 ${report.total} 条 · 有效规则 ${report.mapped} 条）"
     }
 
     // ---- 书源显示与管理（v4.1：分类页可直接查看、开关、删除、一键清理失效） ----

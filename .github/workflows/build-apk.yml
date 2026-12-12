@@ -131,6 +131,8 @@ jobs:
           python3 tools/test_complete.py
           echo "== v4.7.0 点击即 APP 内阅读闭环回归 =="
           python3 tools/test_inapp.py
+          echo "== v5.1.0 导入覆盖更新 / 元数据落盘 / 跨文件接线回归 =="
+          python3 tools/test_import_v51.py
           echo "== 签名校验 =="
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs \
             app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null || \
@@ -140,15 +142,16 @@ jobs:
       - name: 发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.0.0-${{ github.run_number }}
-          name: 砚读 v4.7.0 · 公版书直接在 APP 内阅读 (build ${{ github.run_number }})
+          tag_name: v5.1.0-${{ github.run_number }}
+          name: 砚读 v5.1.0 · 书源导入与运行链路修正 (build ${{ github.run_number }})
           body: |
-            「我要完整版本」——把上一轮如实对账里承认打折的部分逐条补齐，不再自我截断。
-            · **装完即可搜**：使用者给出的订阅快照以 assets/default_sources.json 随包提供（384 条，含 ruleExplore / searchRule / sourceRule 等全部字段方言）；DefaultSources 首启幂等导入，导入页可重载 / 清空内置，只内置规则快照、不含任何书籍正文。
-            · **格式与渲染**：EpubCss 补 @font-face / 多栏 / 分页规则；DrmEnvelope 通用加密容器（口令由自有凭证库提供，不内置任何第三方密钥）；LocalWeights 本机权重发现；听书「跟读自动翻页」按句定位页码。
-            · **网页整书化**：ChapterMerge 发现同站章节 → 逐页取正文 → 合并成整本；内嵌图书馆浏览器新增一键整书化。
-            · **2026 UI**：Glass 液态玻璃质感层（自绘、减少动效退化）、AdaptiveHome 生成式首页（卡片按真实状态生成）、CarMode 五档布局（Compact/Medium/Expanded/Car/Desktop）。
-            新增 tools/test_complete.py 与 UiAutomationTest 仪器测试骨架；原有 17 套回归继续全部 PASS。CI 编译 debug / release / androidTest 三产物。
+            「同一个书源链接别人能收到书，我们不行」——根因不在规则引擎，在导入层，本版逐条修正。
+            · **同一链接再次导入 = 覆盖更新**：按 baseUrl+name 定位已有源替换规则（保留 id 与手动启用状态），不再「已存在就全跳过」导致报告说 382 条有效、实际入库 0 条；导入报告回写新增/更新实数。
+            · **48 个订阅字段不再只留 15 个**：BookSource 补齐 customOrder / weight / respondTime / enabledCookieJar / enabledExplore / enabledSearch / loginUrl / loginUi / loginCheckJs / jsLib / coverDecodeJs / bookUrlPattern / concurrentRate / bookSourceTimeout / checkKeyWord 等，toJson/from 全量持久化。
+            · **元数据真正参与运行**：health 由订阅响应时间初始化；orderSources 用 weight/customOrder/respondTime 排序，第一批 24 个源不再按文件顺序盲跑；单源超时读 bookSourceTimeout；enabledSearch / enabledExplore 参与过滤。
+            · **接线补齐**：CarMode 五档接进布局规格与关于页档位显示，LocalWeights 接进本机模型面板（列出权重、一键填配置），删除「单本覆盖暂未实现」错误文案。
+            · **测试口径**：新增 tools/test_import_v51.py，要求每个宣称能力在定义文件之外存在真实调用点，杜绝「写了文件就算落地」。
+            原有 19 套回归继续全部 PASS；CI 编译 debug / release / androidTest 三产物并做签名校验。
 
           files: |
             app/build/outputs/apk/debug/*.apk

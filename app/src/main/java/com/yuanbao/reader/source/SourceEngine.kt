@@ -225,9 +225,13 @@ class SourceEngine(
     /** 未测源先试（否则永远不知道好坏）→ 有成功率优先 → 全失败排后 → 延迟升序。 */
     private fun orderSources(list: List<BookSource>): List<BookSource> =
         list.sortedWith(compareBy<BookSource> {
+            // 实测成功率优先；没有统计数据的源交给订阅维护者写下的元数据排序
             val r = successRate(it.id)
             when { r < 0 -> 1; r > 0 -> 0; else -> 2 }
         }.thenByDescending { successRate(it.id) }
+         .thenByDescending { it.weight }
+         .thenBy { if (it.customOrder > 0) it.customOrder else Int.MAX_VALUE }
+         .thenBy { if (it.respondTime in 1..60_000) it.respondTime else Long.MAX_VALUE }
          .thenBy { avgLatency(it.id) }
          .thenByDescending { it.health })
 
@@ -246,7 +250,9 @@ class SourceEngine(
         keyword: String, sources: List<BookSource>,
         config: SearchConfig = SearchConfig()
     ): Flow<SearchEvent> = channelFlow {
-        val all = orderSources(sources.filter { it.enabled && it.searchUrl.isNotBlank() })
+        val all = orderSources(sources.filter {
+            it.enabled && it.enabledSearch && it.searchUrl.isNotBlank()
+        })
         val totalAll = all.size
         if (totalAll == 0) {
             send(SearchEvent.Done("没有启用且带搜索地址的书源"))
@@ -287,7 +293,10 @@ class SourceEngine(
                         var detail = ""
                         var count = 0
                         try {
-                            kotlinx.coroutines.withTimeout(config.sourceTimeoutMs) {
+                            kotlinx.coroutines.withTimeout(
+                                if (s.bookSourceTimeout > 0) s.bookSourceTimeout * 1000L
+                                else config.sourceTimeoutMs
+                            ) {
                                 // 连败降权：hehecat 600s 失效快照语义
                                 val st0 = stats[s.id]
                                 if (st0 != null && st0.consecutiveFail >= 3 &&

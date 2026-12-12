@@ -238,7 +238,7 @@ def main():
           "内置订阅快照随包提供，装完即可搜")
     check("DRM" in lj or "DRM" in compat, "文档明确不实现 DRM")
     g = read("app/build.gradle.kts")
-    check('versionName = "5.0.0"' in g and "versionCode = 23" in g, "版本 5.0.0 / 23")
+    check('versionName = "5.1.0"' in g and "versionCode = 24" in g, "版本 5.1.0 / 24")
     r = read("README.md")
     check("## v3.2.0" in r, "README 有 v3.2.0 章节")
 

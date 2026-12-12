@@ -243,9 +243,25 @@ fun E2eeSheet(state: ReaderState, onDismiss: () -> Unit) {
 @Composable
 fun LocalModelSheet(state: ReaderState, onDismiss: () -> Unit) {
     var cfg by remember { mutableStateOf(LocalModelBridge.load(state.store)) }
+    val ctx = LocalContext.current
+    // v5.1：本机权重发现真正接线——列出 filesDir/models/ 下的权重，点一下直接填进配置。
+    val weights = remember { com.yuanbao.reader.format.LocalWeights.scan(ctx) }
     SheetFrame("本机 / 自托管模型", onDismiss) {
         NoteCard("不内置任何模型权重或推理运行时。填本机推理服务地址（如 localhost 端口）" +
             "即可把摘要 / 翻译 / 人物图谱 / 问答全部走本地；权重路径仅作为请求参数传给端点。")
+        Text(com.yuanbao.reader.format.LocalWeights.summary(ctx), fontSize = 11.sp,
+            lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        weights.take(8).forEach { w ->
+            TextButton(onClick = {
+                val c = com.yuanbao.reader.format.LocalWeights.config(ctx, w, cfg.endpoint)
+                cfg = cfg.copy(
+                    endpoint = c.optString("endpoint", cfg.endpoint),
+                    modelPath = c.optString("modelPath"),
+                    modelName = c.optString("name")
+                )
+                state.message = "已选用权重 ${w.name}（${w.kind}）"
+            }) { Text("用 ${w.name} · ${w.kind}", fontSize = 11.sp) }
+        }
         LabelField("推理端点", cfg.endpoint, { cfg = cfg.copy(endpoint = it) })
         LabelField("模型名", cfg.modelName, { cfg = cfg.copy(modelName = it) })
         LabelField("权重路径（可选）", cfg.modelPath, { cfg = cfg.copy(modelPath = it) })

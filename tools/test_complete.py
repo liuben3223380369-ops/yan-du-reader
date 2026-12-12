@@ -92,10 +92,10 @@ def main():
     for k in ["class UiAutomationTest", "AdaptiveHome.plan", "ChapterMerge.merge", "createComposeRule"]:
         check(k in at, f"UI 自动化骨架: {k}")
     g = read("app/build.gradle.kts")
-    check('versionName = "5.0.0"' in g and "versionCode = 23" in g, "版本 5.0.0 / 23")
+    check('versionName = "5.1.0"' in g and "versionCode = 24" in g, "版本 5.1.0 / 24")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_complete.py" in wf, "CI 跑完整版本回归")
-    check("tag_name: v5.0.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v5.1.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v5.0.0" in r and "完整版本" in r, "README 记录本轮")
 

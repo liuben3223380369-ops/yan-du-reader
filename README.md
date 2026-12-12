@@ -5,7 +5,7 @@
 >
 全新独立的 Android 阅读器工程，Kotlin + Jetpack Compose，从零实现，不复制任何 GPL / AGPL 项目源码。
 
-**当前版本 v5.0.0 / versionCode 23**：P0 主干 + P1–P5 主体能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + 全量技术能力不折扣 + 动态化健壮性 + 真 DOM 选择器 / 按域会话 Cookie / 导入兼容预检 + 内置公版书目索引 / 首页 Bento / 分类 / 书源搜索 / 2026 M3 Expressive UI + 全球 40 家公开图书馆目录 + **全部目录 APP 内阅读全链路 / 任意自定义目录 / 书源订阅一键导入**，CI 同时产出 debug 与 release 双包（提供 secrets 时自动使用使用者正式私钥）。
+**当前版本 v5.1.0 / versionCode 24**：P0 主干 + P1–P5 主体能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + 全量技术能力不折扣 + 动态化健壮性 + 真 DOM 选择器 / 按域会话 Cookie / 导入兼容预检 + 内置公版书目索引 / 首页 Bento / 分类 / 书源搜索 / 2026 M3 Expressive UI + 全球 40 家公开图书馆目录 + 全部目录 APP 内阅读全链路 + **书源导入覆盖更新 / 订阅元数据全量落盘 / 跨文件接线校验**，CI 同时产出 debug 与 release 双包（提供 secrets 时自动使用使用者正式私钥）。
 
 ## v4.7.0 · 那做这个 APK 的意义在哪？把断点接上
 
@@ -51,6 +51,22 @@
 ### 验证
 
 新增 `tools/test_inapp.py` 覆盖四条取回路径、25MB 上限、目录壳判定、主按钮改写、阅读回调贯通、无 assets、正文不进包声明与版本；原有 13 套回归继续 PASS。
+
+## v5.1.0 · 同一个书源链接，别人能收到书我们不行
+
+> 对照上万千书屋 1.7.3 安装包结构后，用户追问：用的是同一个订阅链接导入，为什么人家能搜到书。
+
+**根因不在规则引擎，在导入层**，逐条查证并修正：
+
+1. **同一链接再次导入被判为「已存在」**：`DefaultSources.ensure()` 首启已写入 384 条内置快照，用户再粘同一链接时 `AppState.importFrom` 的 `if (all.none { baseUrl==.. && name==.. })` 全部跳过，且没有覆盖语义——提示「共 382 条 · 有效规则 382 条」但实际入库 0 条。改为 `indexOfFirst` 定位 + `s.copy(id = old.id)` 覆盖更新，保留书架 `sourceId` 引用与统计；保留使用者手动启用状态；报告回写新增/更新实数。
+2. **48 个字段只留 15 个**：`customOrder`(362 条) / `weight`(377) / `respondTime`(371) / `enabledCookieJar`(374) / `loginUrl`(124) / `concurrentRate`(57) / `bookUrlPattern`(165) 等整块丢弃，导致 `health` 一律 100、`orderSources` 排序键全同，第一批 24 个源按文件顺序盲跑。`BookSource` 补齐 20 个字段，`SourceCompat.parse` 全量读取与持久化。
+3. **存了不用**：`health` 由订阅响应时间初始化；`orderSources` 用 weight/customOrder/respondTime 排序；单源超时读 `bookSourceTimeout`；`enabledSearch` 参与搜索过滤、`enabledExplore` 参与发现页过滤。
+
+**顺带修掉的接线漏洞**（源码核验报告指出的「僵尸能力」）：`CarMode` 五档接进 `rememberLayoutSpec`（车机/桌面列数与字号补偿，普通手机行为不变）与关于页档位显示；`LocalWeights` 接进本机模型面板（列出 `filesDir/models/` 权重，点击用 `config()` 填端点配置）；删除 `ReaderScreen.kt` 里「单本覆盖暂未实现」的错误文案。
+
+**测试口径改造**：既有 19 套回归共 453 个 `check` 中 328 个是「源码里有没有这段字符串」，文件可以自证自己。新增 `tools/test_import_v51.py` 要求每个宣称能力在**定义文件之外**存在真实调用点（`external_calls`），并校验真实快照 384 条的元数据映射口径。
+
+**仍如实说明**：`loginUi/loginCheckJs/jsLib/coverDecodeJs` 等字段已落盘但尚未驱动 APP 内登录页与脚本库加载；`concurrentRate` 未做滑窗限流；`java.*` 桥仍是注册式函数模拟而非等价运行时；真机网络行为与截图矩阵没有在本环境实测。
 
 ## v5.0.0 · 完整版本：把上轮对账里承认打折的部分补上
 

@@ -132,7 +132,7 @@ def main():
     g = read("app/build.gradle.kts")
     check("System.getenv(\"YANDU_KEYSTORE\")" in g and "official.exists()" in g,
           "CI 可注入使用者正式私钥")
-    check('versionName = "5.0.0"' in g and "versionCode = 23" in g, "版本 5.0.0 / 23")
+    check('versionName = "5.1.0"' in g and "versionCode = 24" in g, "版本 5.1.0 / 24")
     w = read(".github/workflows/build-apk.yml")
     check("SIGNING_KEYSTORE_BASE64" in w and "YANDU_STORE_PASSWORD" in w,
           "CI secrets 接线")
@@ -155,7 +155,7 @@ def main():
           "assets 不含任何书籍正文")
     r = read("README.md")
     check("## v4.0.0" in r, "README 有 v4.0.0 章节")
-    check("当前版本 v5.0.0 / versionCode 23" in r and
+    check("当前版本 v5.1.0 / versionCode 24" in r and
           "红色合规免责" not in r, "README 已移除限制声明")
     check("不实现密钥提取" in r or "密钥提取" in r, "README 如实写明非通用组件边界")
 

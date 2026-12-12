@@ -732,7 +732,7 @@ fun ReaderScreen(
                             fontSize = 11.sp,
                             color = if (renderedChars == sourceChars)
                                 MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFB3261E))
-                        Text("当前为全局阅读配置（新书继承）。单本覆盖暂未实现。",
+                        Text("排版改动默认写全局；在「仅本书」开关下只写这本书，新书继承全局默认。",
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     else -> {
