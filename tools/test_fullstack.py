@@ -132,10 +132,10 @@ def main():
 
     print("G. 版本 / CI / 文档 / 声明")
     g = read("app/build.gradle.kts")
-    check('versionName = "5.1.0"' in g and "versionCode = 24" in g, "版本 5.1.0 / 24")
+    check('versionName = "5.2.0"' in g and "versionCode = 25" in g, "版本 5.2.0 / 25")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_fullstack.py" in wf, "CI 跑全链路专项回归")
-    check("tag_name: v5.1.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v5.2.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.8.0" in r and "不再有任何降级" in r,
           "README 记录本轮完整实现")

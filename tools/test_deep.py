@@ -110,10 +110,10 @@ def main():
         check(k in st, f"Store: {k}")
 
     print("H. 版本、CI 与文档")
-    check('versionName = "5.1.0"' in g and "versionCode = 24" in g, "版本 5.1.0 / 24")
+    check('versionName = "5.2.0"' in g and "versionCode = 25" in g, "版本 5.2.0 / 25")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_deep.py" in wf, "CI 跑深度完善回归")
-    check("tag_name: v5.1.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v5.2.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.8.0" in r and "结构层观察" in r, "README 记录本轮对照结论")
     check("未引入" in r and "Room" in r, "README 如实列出未做项")

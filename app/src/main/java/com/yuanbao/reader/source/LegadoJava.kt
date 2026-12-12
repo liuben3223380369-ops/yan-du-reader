@@ -136,6 +136,21 @@ class LegadoJava(
         )
         "timeFormat" -> timeFormat(str(a.getOrNull(0)), a.getOrNull(1)?.let { str(it) })
         "toNumChapter" -> toNumChapter(str(a.getOrNull(0)))
+        // v5.2：按订阅里真正出现过的 java.* 名补齐通用运算，不再落到「未知方法返回空」
+        "toast", "longToast" -> { vars["__toast"] = str(a.getOrNull(0)); "" }
+        "t2s" -> RuleEvaluator.ChineseConvert.toSimplified(str(a.getOrNull(0)))
+        "s2t" -> RuleEvaluator.ChineseConvert.toTraditional(str(a.getOrNull(0)))
+        "getWebViewUA" -> DEFAULT_UA
+        "strToBytes" -> try {
+            Base64.encodeToString(str(a.getOrNull(0)).toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        } catch (e: Exception) { "" }
+        "hexDecodeToByteArray" -> try {
+            val h = str(a.getOrNull(0)).trim()
+            Base64.encodeToString(
+                h.chunked(2).map { it.toInt(16).toByte() }.toByteArray(), Base64.NO_WRAP)
+        } catch (e: Exception) { "" }
+        "createSymmetricCrypto" -> symmetricCrypto(
+            str(a.getOrNull(0)), str(a.getOrNull(1)), str(a.getOrNull(2)))
         // 以下为 legado 内部对象，规则一般只作判空；返回空字符串不中断整条规则
         "getSecretKey", "getLoginInfo", "getBook", "getSource", "getUi" -> ""
         else -> "" // 未知方法降级，不抛异常
@@ -176,6 +191,35 @@ class LegadoJava(
         }
         return arr
     }
+
+    private val DEFAULT_UA =
+        "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36"
+
+    /**
+     * 通用对称加密对象：规则自带 transformation / key / iv，返回带
+     * `decryptStr` / `decrypt` / `encryptStr` 的纯 JS 对象（legado createSymmetricCrypto 语义）。
+     * key 与 iv 允许规则用 base64 字节串传入（对应 strToBytes / hexDecodeToByteArray 的产出）。
+     */
+    private fun symmetricCrypto(transformation: String, key: String, iv: String): NativeObject {
+        val o = NativeObject().apply { setParentScope(scope) }
+        val bytes = { s: String -> try {
+            Base64.decode(s, Base64.DEFAULT)
+        } catch (e: Exception) { s.toByteArray(Charsets.UTF_8) } }
+        o.put("decryptStr", o, fn { a -> aesDecodeBytes(
+            bytes(str(a.getOrNull(0))), bytes(key), transformation, bytes(iv)) })
+        o.put("decrypt", o, fn { a -> aesDecodeBytes(
+            bytes(str(a.getOrNull(0))), bytes(key), transformation, bytes(iv)) })
+        o.put("encryptStr", o, fn { "" })
+        return o
+    }
+
+    private fun aesDecodeBytes(data: ByteArray, key: ByteArray, transformation: String, iv: ByteArray): String = try {
+        val k = SecretKeySpec(key, "AES")
+        val cipher = Cipher.getInstance(transformation.ifBlank { "AES/CBC/PKCS5Padding" })
+        if (iv.isNotEmpty()) cipher.init(Cipher.DECRYPT_MODE, k, IvParameterSpec(iv))
+        else cipher.init(Cipher.DECRYPT_MODE, k)
+        String(cipher.doFinal(data), Charsets.UTF_8)
+    } catch (e: Exception) { "" }
 
     private fun md5(s: String): String = try {
         MessageDigest.getInstance("MD5").digest(s.toByteArray(Charsets.UTF_8))

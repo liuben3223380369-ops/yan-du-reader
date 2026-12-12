@@ -266,6 +266,18 @@ fun DiscoverScreen(
                 onDismiss = { showSources = false }
             )
         }
+        // v5.2：订阅 loginUrl / loginUi / loginCheckJs 驱动的书源会话入口
+        state.loginSourceId?.let { id ->
+            val s = state.sources.firstOrNull { it.id == id }
+            val jar = state.cookieJar
+            if (s != null && jar != null) {
+                SourceLoginSheet(
+                    source = s, jar = jar,
+                    onDismiss = { state.loginSourceId = null },
+                    onMessage = { state.message = it }
+                )
+            }
+        }
         if (searching || state.searchNote.isNotBlank()) {
             val p = if (state.searchTotal > 0)
                 state.searchDone.toFloat() / state.searchTotal else 0f

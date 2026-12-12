@@ -153,16 +153,16 @@ def main():
 
     print("E. 版本、文档与 CI 接线")
     g = read("app/build.gradle.kts")
-    check('versionName = "5.1.0"' in g and "versionCode = 24" in g, "版本 5.1.0 / 24")
+    check('versionName = "5.2.0"' in g and "versionCode = 25" in g, "版本 5.2.0 / 25")
     w = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_search.py" in w, "CI 跑搜索专项回归")
-    check("tag_name: v5.1.0-" in w, "CI 发布 tag 已升级")
+    check("tag_name: v5.2.0-" in w, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.8.0" in r, "README 有 v4.8.0 章节")
     check("Legado" in r and "hehecat" in r and "32 并发" in r, "README 记录公开实现对照")
     for f in ["tools/test_sources.py", "tools/test_compat.py", "tools/test_full.py",
               "tools/test_ux.py", "tools/test_dynamic.py"]:
-        check("5.1.0" in read(f), f"{f} 版本断言已同步")
+        check("5.2.0" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

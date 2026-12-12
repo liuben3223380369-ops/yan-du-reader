@@ -117,7 +117,7 @@ def main():
 
     print("F. 版本与文档口径")
     g = read("app/build.gradle.kts")
-    check('versionName = "5.1.0"' in g and "versionCode = 24" in g, "版本 5.1.0 / 24")
+    check('versionName = "5.2.0"' in g and "versionCode = 25" in g, "版本 5.2.0 / 25")
     r = read("README.md")
     check("## v3.1.0" in r, "README 有 v3.1.0 章节")
     check("侵犯著作权罪" in r or "获刑" in r, "README 如实写明判例风险")

@@ -1,5 +1,6 @@
 package com.yuanbao.reader.source
 
+import com.yuanbao.reader.model.BookSource
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
@@ -93,7 +94,8 @@ object AnalyzeUrl {
      */
     fun expandTemplates(
         s: String, key: String, page: Int, baseUrl: String,
-        charset: String, js: Boolean = true
+        charset: String, js: Boolean = true,
+        jsLib: String = "", source: BookSource? = null
     ): String {
         var out = s
         val re = Regex("""\{\{(.+?)\}\}""", RegexOption.DOT_MATCHES_ALL)
@@ -111,7 +113,8 @@ object AnalyzeUrl {
                         "key" to key, "page" to page.toString(),
                         "baseUrl" to baseUrl, "result" to ""
                     )
-                    JsSandbox.eval(inner, "", baseUrl, vars).takeIf { it.isNotBlank() }
+                    JsSandbox.eval(inner, "", baseUrl, vars,
+                        jsLib = jsLib, source = source).takeIf { it.isNotBlank() }
                         ?: m.value
                 } else m.value
             }
@@ -129,8 +132,10 @@ object AnalyzeUrl {
     /** 主入口：把书源 searchUrl 变成可执行的请求描述。 */
     fun build(
         template: String, key: String, page: Int, baseUrl: String,
-        sourceHeaders: Map<String, String> = emptyMap()
+        sourceHeaders: Map<String, String> = emptyMap(),
+        source: BookSource? = null
     ): UrlRequest {
+        val jsLib = source?.jsLib ?: ""
         var raw = template.trim()
         val hasKey = hasKeyPlaceholder(raw)
 
@@ -142,16 +147,16 @@ object AnalyzeUrl {
                 "key" to key, "page" to page.toString(),
                 "baseUrl" to baseUrl, "result" to ""
             )
-            raw = JsSandbox.eval(code, "", baseUrl, vars) + tail
+            raw = JsSandbox.eval(code, "", baseUrl, vars, jsLib = jsLib, source = source) + tail
         } else if (raw.startsWith("@js:") || raw.startsWith("js:")) {
             val vars = mapOf("key" to key, "page" to page.toString(), "baseUrl" to baseUrl)
-            raw = JsSandbox.eval(raw.substringAfter(":"), "", baseUrl, vars)
+            raw = JsSandbox.eval(raw.substringAfter(":"), "", baseUrl, vars, jsLib = jsLib, source = source)
         }
 
         // 2/3) 模板与页码数组（先粗取 charset，后缀解析后再按 charset 重编码）
         val (main, suffix) = splitSuffix(raw)
         val charset = suffix?.optString("charset")?.takeIf { it.isNotBlank() } ?: "UTF-8"
-        var urlText = expandTemplates(main, key, page, baseUrl, charset)
+        var urlText = expandTemplates(main, key, page, baseUrl, charset, jsLib = jsLib, source = source)
 
         // 4) URL 后缀选项
         val hdr = sourceHeaders.toMutableMap()
@@ -172,7 +177,7 @@ object AnalyzeUrl {
                 "key" to key, "page" to page.toString(),
                 "baseUrl" to baseUrl, "result" to ""
             )
-            urlText = JsSandbox.eval(js, urlText, baseUrl, vars).ifBlank { urlText }
+            urlText = JsSandbox.eval(js, urlText, baseUrl, vars, jsLib = jsLib, source = source).ifBlank { urlText }
         }
 
         val url = absolute(urlText, baseUrl)

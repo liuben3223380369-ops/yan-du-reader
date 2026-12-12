@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yuanbao.reader.source.SourceLogin
 
 /**
  * 书源显示与管理（v4.1 新增）。
@@ -92,7 +93,7 @@ fun SourceListSheet(
 
             Text(
                 "共 ${all.size} 个 · 启用 $enabledCount · 失效 ${deadIds.size} · " +
-                    "当前显示 ${shown.size}",
+                    "需会话 ${all.count { SourceLogin.needsLogin(it) }} · 当前显示 ${shown.size}",
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
@@ -216,6 +217,12 @@ fun SourceListSheet(
                                     onCheckedChange = { state.setSourceEnabled(s.id, it) },
                                     modifier = Modifier.size(40.dp)
                                 )
+                                if (SourceLogin.needsLogin(s)) {
+                                    TextButton(onClick = {
+                                        state.loginSourceId = s.id
+                                        onDismiss()
+                                    }) { Text("登录", fontSize = 10.sp) }
+                                }
                                 TextButton(onClick = {
                                     state.deleteSources(setOf(s.id))
                                     selected = selected - s.id

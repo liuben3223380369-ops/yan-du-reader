@@ -122,10 +122,10 @@ def main():
 
     print("I. 版本、CI、文档与许可证")
     g = read("app/build.gradle.kts")
-    check('versionName = "5.1.0"' in g and "versionCode = 24" in g, "版本 5.1.0 / 24")
+    check('versionName = "5.2.0"' in g and "versionCode = 25" in g, "版本 5.2.0 / 25")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_libraries.py" in wf, "CI 跑全球书库专项回归")
-    check("tag_name: v5.1.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v5.2.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.8.0" in r and "为什么不链接全世界" in r,
           "README 直接回答用户问题并记录调研结论")
@@ -135,7 +135,7 @@ def main():
     check("全球公开目录" in lic and "不缓存" in lic,
           "许可证白名单说明只链接目录地址、不缓存正文")
     for f in ["tools/test_sources.py", "tools/test_home.py", "tools/test_deep.py"]:
-        check("5.1.0" in read(f), f"{f} 版本断言已同步")
+        check("5.2.0" in read(f), f"{f} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

@@ -5,7 +5,7 @@
 >
 全新独立的 Android 阅读器工程，Kotlin + Jetpack Compose，从零实现，不复制任何 GPL / AGPL 项目源码。
 
-**当前版本 v5.1.0 / versionCode 24**：P0 主干 + P1–P5 主体能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + 全量技术能力不折扣 + 动态化健壮性 + 真 DOM 选择器 / 按域会话 Cookie / 导入兼容预检 + 内置公版书目索引 / 首页 Bento / 分类 / 书源搜索 / 2026 M3 Expressive UI + 全球 40 家公开图书馆目录 + 全部目录 APP 内阅读全链路 + **书源导入覆盖更新 / 订阅元数据全量落盘 / 跨文件接线校验**，CI 同时产出 debug 与 release 双包（提供 secrets 时自动使用使用者正式私钥）。
+**当前版本 v5.2.0 / versionCode 25**：P0 主干 + P1–P5 主体能力 + 合集精排 + 全文不丢字 + 同引擎动态排版 + Android 16 全屏 + 分级卡片架构 + 全量技术能力不折扣 + 动态化健壮性 + 真 DOM 选择器 / 按域会话 Cookie / 导入兼容预检 + 内置公版书目索引 / 首页 Bento / 分类 / 书源搜索 / 2026 M3 Expressive UI + 全球 40 家公开图书馆目录 + 全部目录 APP 内阅读全链路 + 书源导入覆盖更新 / 订阅元数据全量落盘 + **jsLib 脚本库 / cookie·source 全局 / 登录态闭环 / concurrentRate 限流 / coverDecodeJs**，CI 同时产出 debug 与 release 双包（提供 secrets 时自动使用使用者正式私钥）。
 
 ## v4.7.0 · 那做这个 APK 的意义在哪？把断点接上
 
@@ -51,6 +51,27 @@
 ### 验证
 
 新增 `tools/test_inapp.py` 覆盖四条取回路径、25MB 上限、目录壳判定、主按钮改写、阅读回调贯通、无 assets、正文不进包声明与版本；原有 13 套回归继续 PASS。
+
+## v5.2.0 · 把「已落盘但未驱动」的字段接成运行时能力
+
+> v5.1.0 承认的明账：`loginUi / loginCheckJs / jsLib / coverDecodeJs` 已落盘但没驱动登录页与脚本库加载，`concurrentRate` 未做限流，`java.*` 桥仍是注册式函数模拟。本版逐条接上。
+
+**脚本运行时（最关键）**
+- `jsLib` 在规则求值前载入**同一 Rhino 作用域**（`yandu-jslib`，64KB 上限，失败只跳过库不吞规则）；`EvalContext` 新增 `jsLib / source`，贯穿 `RuleEvaluator` 的 5 条求值路径、`AnalyzeUrl` 的模板与 URL JS、`blocksFor`、`bodyJs`。
+- 新增 `SourceGlobals`：订阅里真实出现的 `cookie.removeCookie(source.getKey())`、`cookie.getCookie(source.key)`、`cookie.getKey(source.key, "x5_uname")` 不再抛 ReferenceError。`cookie` 只读写按域会话容器，`source` 只暴露当前导入源元数据，均按源隔离。
+- `java.*` 桥按快照实际用到的名字补齐 `toast / longToast / t2s / s2t / getWebViewUA / strToBytes / hexDecodeToByteArray / createSymmetricCrypto`（后者返回带 `decryptStr` 的纯 JS 对象）。`ClassShutter` 仍全禁，不开放 Java 类访问。
+
+**登录态闭环**
+- `SourceLogin` 解析 `loginUrl`（纯地址或 `{"url":...}`）、`loginUi` 里的地址、`loginCheckJs`；`entry()` 给登录页地址，`isLoggedIn()` 在沙箱里跑检查脚本，`syncCookies()` 把 WebView 登录后的站点会话写回 `DomainCookieJar`。
+- 新增 `SourceLoginSheet`（APP 内 WebView，使用者自行登录，不代填账号、不识别验证码）；书源管理页显示「需会话」数量与逐源「登录」按钮，搜索页渲染登录页。会话容器由 `ReaderApp` 注入沙箱、`ReaderState` 传到页面。
+
+**限流与封面**
+- `RateLimiter` 把 `concurrentRate`（快照 14 个源，值 3/5）做成同源最大在途请求数；`tryAcquire() + delay(20)` 可取消，退出必 `release()`，接进 `fetchRequest`，搜索 / 目录 / 正文 / 预取共用。
+- `coverDecodeJs` 在搜索与发现两处封面求值生效。
+
+**测试口径**：新增 `tools/test_runtime_v52.py`，延续跨文件调用点断言，并核对真实快照分布（jsLib 2 条、concurrentRate 14 条、loginCheckJs 4 条、cookie 全局 5 个源）——按实测数字写，不拿字段「存在数」当成「有效数」。
+
+**仍如实说明**：`loginUi` 目前只取其中 URL，未渲染订阅自带的表单描述；`java.net` 这类需要 `Packages.*` / Java 类访问的规则受 `ClassShutter` 全禁约束，未放开；`jsLib` 与 `coverDecodeJs` 在快照中样本很少，真机效果仍待验证；真机网络行为与截图矩阵没有在本环境实测。
 
 ## v5.1.0 · 同一个书源链接，别人能收到书我们不行
 

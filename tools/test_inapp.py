@@ -82,10 +82,10 @@ def main():
 
     print("E. 版本、CI、文档、合规")
     g = read("app/build.gradle.kts")
-    check('versionName = "5.1.0"' in g and "versionCode = 24" in g, "版本 5.1.0 / 24")
+    check('versionName = "5.2.0"' in g and "versionCode = 25" in g, "版本 5.2.0 / 25")
     wf = read(".github/workflows/build-apk.yml")
     check("python3 tools/test_inapp.py" in wf, "CI 跑闭环专项回归")
-    check("tag_name: v5.1.0-" in wf, "CI 发布 tag 已升级")
+    check("tag_name: v5.2.0-" in wf, "CI 发布 tag 已升级")
     r = read("README.md")
     check("## v4.8.0" in r and "意义" in r, "README 正面回答产品质问")
     lic = read("LICENSES.md")
@@ -93,7 +93,7 @@ def main():
     for t in ["test_sources.py", "test_compat.py", "test_full.py", "test_ux.py",
               "test_dynamic.py", "test_search.py", "test_browser.py",
               "test_deep.py", "test_home.py"]:
-        check("5.1.0" in read("tools/" + t), f"tools/{t} 版本断言已同步")
+        check("5.2.0" in read("tools/" + t), f"tools/{t} 版本断言已同步")
 
     if fails:
         print(f"FAIL: {fails} 项不通过")

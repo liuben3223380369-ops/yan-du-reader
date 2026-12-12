@@ -34,7 +34,7 @@ fun ReaderRoot(
     onDarkChange: (Boolean) -> Unit,
     onAppearanceChanged: () -> Unit = {}
 ) {
-    val state = remember { ReaderState(container.store, container.engine) }
+    val state = remember { ReaderState(container.store, container.engine, container.cookieJar) }
     var screen by remember { mutableStateOf(Screen.Bookshelf) }
     var reading by remember { mutableStateOf<Book?>(null) }
     var splash by remember { mutableStateOf(true) }

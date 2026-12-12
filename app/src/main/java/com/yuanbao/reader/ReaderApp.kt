@@ -12,6 +12,6 @@ class ReaderApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        JsSandbox.configure(this, container.vault, container::openExternal)
+        JsSandbox.configure(this, container.vault, container::openExternal, container.cookieJar)
     }
 }

@@ -82,7 +82,7 @@ class SourceEngine(
         withContext(Dispatchers.IO) {
             val s = store.sourceById(sourceId) ?: return@withContext emptyList()
             try {
-                val req = AnalyzeUrl.build(url.trim(), "", page, s.baseUrl, headers(s))
+                val req = AnalyzeUrl.build(url.trim(), "", page, s.baseUrl, headers(s), source = s)
                 val target = req.url.ifBlank { url.trim() }
                 if (!target.startsWith("http")) return@withContext emptyList()
                 val html = if (req.url.isBlank()) fetch(target, s)
@@ -93,7 +93,7 @@ class SourceEngine(
                 )
                 val r = if (s.explore.bookList.isNotBlank()) s.explore else s.search
                 if (r.bookList.isBlank()) return@withContext emptyList()
-                val blocks = RuleEvaluator.blocksFor(r.bookList, html, target, vars)
+                val blocks = RuleEvaluator.blocksFor(r.bookList, html, target, vars, jsLib = s.jsLib, source = s)
                 if (blocks.isEmpty() || (blocks.size == 1 && blocks[0] == html))
                     return@withContext emptyList()
                 blocks.mapNotNull { block ->
@@ -104,8 +104,8 @@ class SourceEngine(
                     Book(
                         name = name,
                         author = RuleEvaluator.eval(r.author, c).trim(),
-                        cover = RuleEvaluator.resolve(
-                            RuleEvaluator.eval(r.coverUrl, c).trim(), target),
+                        cover = decodeCover(s, RuleEvaluator.resolve(
+                            RuleEvaluator.eval(r.coverUrl, c).trim(), target), target),
                         intro = RuleEvaluator.eval(r.intro, c).trim(),
                         sourceId = s.id,
                         sourceUrl = if (raw.isBlank()) target
@@ -155,8 +155,24 @@ class SourceEngine(
     private suspend fun fetch(url: String, source: BookSource): String =
         fetchRequest(UrlRequest(url = url), source).first
 
+    /** v5.2：同源并发滑窗，按订阅的 concurrentRate 生效；0 表示不限。 */
+    private val rateLimiter = RateLimiter()
+    fun rateLimitFor(s: BookSource): Int = rateLimiter.limitFor(s)
+
+    /** v5.2：封面解码脚本（coverDecodeJs）——规则自带的封面 URL 后处理。 */
+    private fun decodeCover(s: BookSource, cover: String, url: String): String {
+        if (cover.isBlank() || s.coverDecodeJs.isBlank()) return cover
+        val out = JsSandbox.eval(s.coverDecodeJs, cover, url,
+            mapOf("baseUrl" to s.baseUrl, "result" to cover),
+            jsLib = s.jsLib, source = s)
+        return out.trim().ifBlank { cover }
+    }
+
     /** 支持 ,{...} URL 后缀：method / body / headers / charset / retry / bodyJs。 */
     private suspend fun fetchRequest(req: UrlRequest, source: BookSource): Pair<String, String> =
+        rateLimiter.withPermit(source) { fetchRequestInner(req, source) }
+
+    private suspend fun fetchRequestInner(req: UrlRequest, source: BookSource): Pair<String, String> =
         withContext(Dispatchers.IO) {
             var lastErr: Exception? = null
             repeat(req.retry + 1) {
@@ -182,7 +198,8 @@ class SourceEngine(
                         var text = String(bytes, cs)
                         req.bodyJs?.let { js ->
                             text = JsSandbox.eval(js, text, req.url,
-                                mapOf("baseUrl" to req.url, "result" to text))
+                                mapOf("baseUrl" to req.url, "result" to text),
+                                jsLib = source.jsLib, source = source)
                         }
                         val finalUrl = resp.request.url.toString()
                         return@withContext text to finalUrl
@@ -203,7 +220,7 @@ class SourceEngine(
     }
 
     private fun ctxOf(html: String, url: String, source: BookSource, vars: Map<String, String> = emptyMap()) =
-        EvalContext(html, url, vars.toMutableMap(), headers(source))
+        EvalContext(html, url, vars.toMutableMap(), headers(source), source.jsLib, source)
 
     /** 全角转半角 + 小写 + 去空白，用于本地筛选、精确匹配与去重。 */
     private fun normalize(s: String): String = s.trim().lowercase().map { c ->
@@ -317,7 +334,7 @@ class SourceEngine(
                                     return@withTimeout
                                 }
 
-                                val req = AnalyzeUrl.build(s.searchUrl, keyword, 1, s.baseUrl, headers(s))
+                                val req = AnalyzeUrl.build(s.searchUrl, keyword, 1, s.baseUrl, headers(s), source = s)
                                 if (req.url.isBlank() || !req.url.startsWith("http")) {
                                     state = "URL"
                                     detail = "构造结果 [${req.url.take(80)}]｜模板 ${s.searchUrl.take(70)}｜base ${s.baseUrl.take(60)}"
@@ -352,7 +369,8 @@ class SourceEngine(
                                 // v4.3 会被外层误标成「请求失败」，这里归到 RULE_ERR。
                                 var books = try {
                                     val blocks = RuleEvaluator.blocksFor(
-                                        r.bookList, html, finalUrl, vars.toMutableMap()
+                                        r.bookList, html, finalUrl, vars.toMutableMap(),
+                                        jsLib = s.jsLib, source = s
                                     )
                                     if (blocks.isEmpty() || (blocks.size == 1 && blocks[0] == html)) {
                                         if (state == "OK") {
@@ -371,8 +389,8 @@ class SourceEngine(
                                         Book(
                                             name = name,
                                             author = RuleEvaluator.eval(r.author, c).trim(),
-                                            cover = RuleEvaluator.resolve(
-                                                RuleEvaluator.eval(r.coverUrl, c).trim(), finalUrl),
+                                            cover = decodeCover(s, RuleEvaluator.resolve(
+                                                RuleEvaluator.eval(r.coverUrl, c).trim(), finalUrl), finalUrl),
                                             intro = RuleEvaluator.eval(r.intro, c).trim(),
                                             sourceId = s.id,
                                             sourceUrl = bookUrl,
@@ -490,7 +508,7 @@ class SourceEngine(
         var page = 0
         while (next.isNotBlank() && page < 20 && seen.add(next)) {
             val html = try { fetch(RuleEvaluator.resolve(next, s.baseUrl), s) } catch (e: Exception) { break }
-            val blocks = RuleEvaluator.blocksFor(r.chapterList, html, next)
+            val blocks = RuleEvaluator.blocksFor(r.chapterList, html, next, jsLib = s.jsLib, source = s)
             for (b in blocks) {
                 val c = ctxOf(b, next, s)
                 val title = RuleEvaluator.eval(r.chapterName, c).trim()

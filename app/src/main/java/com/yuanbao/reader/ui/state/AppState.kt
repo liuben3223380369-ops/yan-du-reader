@@ -33,7 +33,11 @@ data class SearchHit(
  * 业务逻辑在 SourceEngine / ContentPipeline / SyncEngine，持久化在 Store。
  * 之前它与 4 个页面挤在同一个 872 行文件里，改动一处整文件重组。
  */
-class ReaderState(val store: Store, val engine: SourceEngine) {
+class ReaderState(
+    val store: Store,
+    val engine: SourceEngine,
+    val cookieJar: com.yuanbao.reader.source.DomainCookieJar? = null
+) {
     var books by mutableStateOf(store.books())
     var sources by mutableStateOf(store.sources())
     var targets by mutableStateOf(store.syncTargets())
@@ -53,6 +57,8 @@ class ReaderState(val store: Store, val engine: SourceEngine) {
     var message by mutableStateOf<String?>(null)
     /** 最近一次书源导入的完整诊断，界面直接展示，不静默假装成功。 */
     var importReport by mutableStateOf<com.yuanbao.reader.source.ImportReport?>(null)
+    /** v5.2：书源登录入口的目标源，由书源管理页设置、搜索页渲染。 */
+    var loginSourceId by mutableStateOf<String?>(null)
 
     fun refresh() {
         books = store.books(); sources = store.sources(); targets = store.syncTargets()

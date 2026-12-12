@@ -1,5 +1,6 @@
 package com.yuanbao.reader.source
 
+import com.yuanbao.reader.model.BookSource
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.min
@@ -9,9 +10,12 @@ class EvalContext(
     var content: String = "",
     var baseUrl: String = "",
     val vars: MutableMap<String, String> = mutableMapOf(),
-    val headers: MutableMap<String, String> = mutableMapOf()
+    val headers: MutableMap<String, String> = mutableMapOf(),
+    /** v5.2：当前源的公共 JS 库与元数据，随上下文传到每一次沙箱求值。 */
+    val jsLib: String = "",
+    val source: BookSource? = null
 ) {
-    fun fork() = EvalContext(content, baseUrl, vars, headers)
+    fun fork() = EvalContext(content, baseUrl, vars, headers, jsLib, source)
 }
 
 /**
@@ -48,7 +52,7 @@ object RuleEvaluator {
 
         // 1) 整段裸 JS（常见于 legado 的 chapterUrl / ruleContent / chapterList）
         if (looksLikeBareJs(raw)) {
-            return JsSandbox.eval(raw, ctx.content, ctx.baseUrl, ctx.vars)
+            return JsSandbox.eval(raw, ctx.content, ctx.baseUrl, ctx.vars, jsLib = ctx.jsLib, source = ctx.source)
         }
 
         val text = interpolate(raw, ctx)
@@ -70,10 +74,10 @@ object RuleEvaluator {
                     sb.append("\n").append(lines[i])
                     i++
                 }
-                acc = JsSandbox.eval(sb.toString(), acc, ctx.baseUrl, ctx.vars)
+                acc = JsSandbox.eval(sb.toString(), acc, ctx.baseUrl, ctx.vars, jsLib = ctx.jsLib, source = ctx.source)
                 continue
             }
-            acc = evalSegment(seg, EvalContext(acc, ctx.baseUrl, ctx.vars, ctx.headers))
+            acc = evalSegment(seg, EvalContext(acc, ctx.baseUrl, ctx.vars, ctx.headers, ctx.jsLib, ctx.source))
             i++
         }
         ctx.content = acc
@@ -84,7 +88,7 @@ object RuleEvaluator {
         // 显式 JS 段（含 @js: 或 js:，后面是脚本正文，可能很长）
         if (seg.startsWith("@js:") || seg.startsWith("js:")) {
             val body = seg.substringAfter(":")
-            return JsSandbox.eval(body, ctx.content, ctx.baseUrl, ctx.vars)
+            return JsSandbox.eval(body, ctx.content, ctx.baseUrl, ctx.vars, jsLib = ctx.jsLib, source = ctx.source)
         }
         if (seg.startsWith("@put:") || seg.startsWith("put:")) {
             val body = seg.substringAfter(":")
@@ -142,7 +146,7 @@ object RuleEvaluator {
     private fun evalPipeline(main: String, ctx: EvalContext): String {
         var cur = ctx.content
         for (step in splitSteps(main)) {
-            cur = evalStep(step, EvalContext(cur, ctx.baseUrl, ctx.vars, ctx.headers))
+            cur = evalStep(step, EvalContext(cur, ctx.baseUrl, ctx.vars, ctx.headers, ctx.jsLib, ctx.source))
         }
         return cur
     }
@@ -248,7 +252,7 @@ object RuleEvaluator {
             }
             step.startsWith("@get:") || step.startsWith("get:") -> ctx.vars[step.substringAfter(":").trim()] ?: ""
             step.startsWith("@js:") || step.startsWith("js:") ->
-                JsSandbox.eval(step.substringAfter(":"), ctx.content, ctx.baseUrl, ctx.vars)
+                JsSandbox.eval(step.substringAfter(":"), ctx.content, ctx.baseUrl, ctx.vars, jsLib = ctx.jsLib, source = ctx.source)
             step.startsWith("@css:") || step.startsWith("css:") -> css(step.substringAfter(":"), ctx.content)
             step.startsWith("@xpath:") || step.startsWith("xpath:") -> xpath(step.substringAfter(":"), ctx.content)
             step.startsWith("@json:") || step.startsWith("json:") -> jsonPath(step.substringAfter(":"), ctx.content)
@@ -315,7 +319,9 @@ object RuleEvaluator {
         rule: String,
         html: String,
         baseUrl: String,
-        vars: MutableMap<String, String> = mutableMapOf()
+        vars: MutableMap<String, String> = mutableMapOf(),
+        jsLib: String = "",
+        source: BookSource? = null
     ): List<String> {
         val t = rule.trim()
         val script = when {
@@ -324,7 +330,7 @@ object RuleEvaluator {
             else -> null
         }
         if (script != null) {
-            val produced = JsSandbox.eval(script, html, baseUrl, vars)
+            val produced = JsSandbox.eval(script, html, baseUrl, vars, jsLib = jsLib, source = source)
             return selectList("", produced)
         }
         // v4.3：legado 规则 `A||B` 表示回退、`A&&B` 表示拼接。

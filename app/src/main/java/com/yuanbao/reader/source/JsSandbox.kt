@@ -2,6 +2,7 @@ package com.yuanbao.reader.source
 
 import android.content.Context
 import com.yuanbao.reader.core.CredentialVault
+import com.yuanbao.reader.model.BookSource
 import org.mozilla.javascript.ClassShutter
 import org.mozilla.javascript.Context as RhinoContext
 import org.mozilla.javascript.NativeArray
@@ -62,16 +63,25 @@ object JsSandbox {
 
     const val MAX_EXPR = 16000
     const val MAX_AJAX = 1024 * 1024
+    const val MAX_JS_LIB = 64000
 
     @Volatile private var appContext: Context? = null
     @Volatile var vault: CredentialVault? = null
     @Volatile var browserOpener: ((String) -> Boolean)? = null
+    /** v5.2：站点会话容器，供规则里的 `cookie` / `source` 全局对象读取。 */
+    @Volatile var cookieJar: DomainCookieJar? = null
 
-    /** 由 Application 在启动时注入：凭证容器、外部浏览器打开器。 */
-    fun configure(ctx: Context, credentialVault: CredentialVault, opener: (String) -> Boolean) {
+    /** 由 Application 在启动时注入：凭证容器、外部浏览器打开器、按域会话容器。 */
+    fun configure(
+        ctx: Context,
+        credentialVault: CredentialVault,
+        opener: (String) -> Boolean,
+        jar: DomainCookieJar? = null
+    ) {
         appContext = ctx.applicationContext
         vault = credentialVault
         browserOpener = opener
+        cookieJar = jar
     }
 
     val available: Boolean
@@ -110,7 +120,11 @@ object JsSandbox {
         baseUrl: String = "",
         vars: Map<String, String> = emptyMap(),
         book: Map<String, String> = emptyMap(),
-        timeoutMs: Long = 900
+        timeoutMs: Long = 900,
+        // v5.2：订阅的 jsLib 先于规则求值载入同一作用域；source/cookie 全局对象按源隔离
+        jsLib: String = "",
+        source: BookSource? = null,
+        jar: DomainCookieJar? = cookieJar
     ): String {
         if (expr.isBlank()) return input
         if (expr.length > MAX_EXPR) return ""
@@ -151,6 +165,17 @@ object JsSandbox {
                 mutableVars.forEach { (k, v) ->
                     if (k.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*")))
                         ScriptableObject.putProperty(scope, k, v)
+                }
+
+                // 订阅里的 `cookie` / `source` 全局对象（按源隔离，含当前源元数据）
+                SourceGlobals.install(scope, source, jar, baseUrl)
+                // jsLib 是订阅维护者写的公共函数库，必须先于规则执行载入同一作用域
+                if (jsLib.isNotBlank() && jsLib.length <= MAX_JS_LIB) {
+                    try {
+                        cx.evaluateString(scope, jsLib, "yandu-jslib", 1, null)
+                    } catch (e: Throwable) {
+                        // 库加载失败不吞掉规则本身，仍继续求值
+                    }
                 }
 
                 val evaluated = cx.evaluateString(scope, expr, "yandu-rule", 1, null)
